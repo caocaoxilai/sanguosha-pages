@@ -50,7 +50,7 @@ for (const [p,n] of [[g1,'朋友1'],[g2,'朋友2']]) {
   await p.waitForFunction(()=>window.S&&S.code,null,{timeout:30000});
 }
 assert(true,'三人进房 '+code);
-assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.12','版本 2026-12-29.12');
+assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.13','版本 2026-12-29.13');
 
 // 房主先开麦，客人后开麦加入
 for (const p of [host,g1,g2]) {
