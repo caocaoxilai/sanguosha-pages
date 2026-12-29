@@ -8,7 +8,7 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.8';
+  var VERSION = '2026-12-29.9';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',

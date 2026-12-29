@@ -36,3 +36,6 @@
 - `node test/p2p-test.mjs` — 本地静态服务器 + 本地迷你 MQTT broker + 双页面（房主+朋友）建房/加入/AI补位/开局/同步全流程，截图在 test/。
   注：VM 内 UDP 与浏览器代理受限，测试用假 RTC 经本地 relay 隧道（test/fake-rtc.js）；真机 WebRTC 需实测。
 - `node test/broker-check.mjs broker-cn.emqx.io` — 公共 broker wss+MQTT 往返实测（2026-12-29：broker-cn.emqx.io 与 broker.emqx.io 均 PASS；hivemq 未测通）。
+
+## 牌面图来源（v2026-12-29.9）
+武将牌图 55/57、游戏牌面图 36/43 取自 Fandom 三国杀 Wiki（sanguosha.fandom.com/zh）各条目 pageimages，压缩为 webp 存于 `img/gen/`、`img/card/`，仅供朋友小圈子非商用游玩。缺失保留原创自绘牌面：武将 颜良文丑、张昭张纮；游戏牌 杀、火杀、雷杀、闪、桃、酒、铁索连环。牌桌背景为原创 CSS 木纹渐变，非官方背景图。

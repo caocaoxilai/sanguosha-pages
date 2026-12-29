@@ -270,6 +270,88 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  #actioncol{flex-basis:152px}.pcard{width:60px}
  #center{width:56vw}
 }
+
+/* ---------- 手游式牌桌（原创木纹+渐变，不用官方背景） ---------- */
+#table{background:
+ radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,214,150,.20),rgba(255,214,150,0) 55%),
+ radial-gradient(ellipse 120% 100% at 50% 55%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%),
+ repeating-linear-gradient(0deg,rgba(60,35,15,.28) 0 2px,rgba(0,0,0,0) 2px 54px),
+ repeating-linear-gradient(90deg,rgba(255,220,170,.05) 0 3px,rgba(0,0,0,0) 3px 7px),
+ linear-gradient(180deg,#8a6844 0%,#75552f 34%,#5f4225 68%,#4a3319 100%)}
+#table:before{inset:10px;border:3px solid rgba(46,29,12,.65);border-radius:46%/40%;
+ box-shadow:inset 0 0 0 2px rgba(232,200,122,.35),inset 0 18px 40px rgba(0,0,0,.35)}
+/* 立绘座位卡 */
+.pl{width:88px;height:122px;padding:0;border-radius:9px;background:linear-gradient(180deg,#3a2c1c,#241a10);color:#f0e6d8}
+.pl .seathead{display:block;position:relative;height:100%}
+.pl .genavatar{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:8px}
+.pl .genavatar img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.pl .seatmain{position:absolute;left:0;right:0;bottom:0;padding:14px 5px 3px;
+ background:linear-gradient(180deg,rgba(0,0,0,0),rgba(10,6,3,.88) 45%)}
+.pl .genname2{font-size:14px;color:#ffe9b8;text-shadow:0 1px 3px #000}
+.pl .nm{color:#d8c8a8;font-size:10px}
+.pl .hpbox{position:absolute;top:3px;right:4px;background:rgba(10,6,3,.72);border-radius:6px;padding:1px 4px;color:#ff8a7a}
+.pl .seatmeta{position:absolute;left:4px;bottom:34px;background:rgba(10,6,3,.72);border-radius:6px;padding:1px 4px;color:#f0e6d8;max-width:calc(100% - 8px)}
+.pl .seatmeta .skills{color:#e8dcc0}
+.pl .chips{position:absolute;left:3px;right:3px;bottom:52px;max-height:30px;overflow:hidden;flex-wrap:wrap;white-space:normal}
+.pl .roleq{position:absolute;top:3px;left:4px;width:19px;height:19px;border-radius:50%;
+ background:rgba(10,6,3,.78);border:1.5px solid #e8c87a;color:#e8c87a;font-weight:800;font-size:12px;
+ display:flex;align-items:center;justify-content:center;z-index:3}
+.pl .roleq.lord{background:#c9973f;color:#1a1512;width:auto;border-radius:9px;padding:0 5px;font-size:10.5px}
+.pl.selfseat{width:196px;height:78px;left:150px;top:calc(100% - 44px);padding:0}
+.pl.selfseat .genavatar{flex:0 0 58px;width:58px;height:100%;position:relative;inset:auto;border-radius:8px 0 0 8px}
+.pl.selfseat .seatmain{position:static;background:none;padding:4px 2px}
+.pl.selfseat .chips{position:static;flex-wrap:nowrap}
+.pl.selfseat .hpbox{position:static;background:none}
+.genart{height:150px;margin:5px 4px 0;border-radius:7px;overflow:hidden}
+.genart img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+/* 牌面图 */
+.pcard.hasimg{padding:0;overflow:hidden;background:#2b2118}
+.pcard.hasimg:before{display:none}
+.pcard.hasimg .cardimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center}
+.pcard.hasimg .corner{left:2px;top:2px;background:rgba(248,238,203,.94);border:1px solid rgba(31,24,17,.5);padding:0 2px}
+.pcard.hasimg .imgname{position:absolute;left:0;right:0;bottom:0;padding:8px 2px 2px;text-align:center;
+ font-weight:800;font-size:11px;color:#ffe9b8;text-shadow:0 1px 3px #000;
+ background:linear-gradient(180deg,rgba(0,0,0,0),rgba(10,6,3,.85))}
+.pcard.stage.hasimg .imgname{font-size:13px}
+.pcard.recent.hasimg .imgname{font-size:9px}
+/* 手牌扇形 */
+#hand{justify-content:center;overflow-x:auto;padding-top:16px}
+#hand .pcard{margin-left:-16px;transform-origin:50% 130%}
+#hand .pcard:first-child{margin-left:0}
+#hand .pcard.sel{transform:translateY(-12px) scale(1.1) rotate(0deg)!important;z-index:5}
+/* 牌堆/弃牌堆 */
+#piles{position:absolute;left:29%;top:47%;transform:translateX(-50%);display:flex;gap:14px;z-index:1;pointer-events:none}
+.pile{text-align:center;color:#ffe9b8;font-size:10.5px;text-shadow:0 1px 3px #000}
+.pile .pcard{width:40px;height:54px;margin:0 auto 2px}
+.pile .pcard .backemblem{font-size:11px}
+/* 战报小窗 */
+#warreport{position:absolute;right:7px;top:7px;width:150px;max-height:60px;overflow:hidden;z-index:6;
+ background:rgba(16,11,7,.72);border:1px solid rgba(201,151,63,.55);border-radius:8px;
+ padding:4px 7px;font-size:10px;line-height:1.45;color:#e8dcc0;pointer-events:none}
+#warreport b{color:#e8c87a;font-size:10.5px}
+/* 出牌箭头+大字 */
+#arrowlayer{position:absolute;inset:0;z-index:4;pointer-events:none}
+#arrowlayer svg{width:100%;height:100%;display:block;overflow:visible}
+.arrowline{stroke:#ffe9b8;stroke-width:3.5;fill:none;stroke-linecap:round;
+ filter:drop-shadow(0 0 6px rgba(255,201,80,.9));stroke-dasharray:10 6;animation:chainFlow .5s linear infinite}
+#bigname{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(.6);z-index:9;
+ font-size:44px;font-weight:900;letter-spacing:8px;color:#ffe9b8;pointer-events:none;opacity:0;
+ text-shadow:0 2px 0 #7e281c,0 4px 14px rgba(0,0,0,.85),0 0 26px rgba(255,160,60,.75);white-space:nowrap}
+#bigname.show{animation:bigName 1.15s ease-out forwards}
+@keyframes bigName{0%{opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-3deg)}
+ 22%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(1deg)}
+ 38%{transform:translate(-50%,-50%) scale(1)}
+ 78%{opacity:1}100%{opacity:0;transform:translate(-50%,-58%) scale(1.02)}}
+@media (orientation:landscape) and (max-height:430px){
+ .pl{width:76px;height:106px}.pl.selfseat{width:178px;height:68px;left:168px;top:calc(100% - 38px)}
+ #warreport{width:148px;max-height:62px}
+ #bigname{font-size:36px}
+ .genart{height:118px}
+}
+@media (orientation:landscape) and (max-width:760px){
+ .pl{width:68px;height:96px}.pl.selfseat{width:164px;left:132px}
+ #warreport{display:none}
+}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -344,7 +426,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
   </div>
   <div id="table">
     <div id="players"></div>
-    <div id="chainlayer"></div>
+    <div id="chainlayer"></div><div id="arrowlayer"></div><div id="piles"></div><div id="warreport" class="hidden"></div><div id="bigname"></div>
     <div id="center">
       <div id="stage">
         <div id="stagecards">
@@ -380,18 +462,18 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.8';</script>
-<script src="js/mqtt.js?v=2026-12-29.8"></script>
-<script src="js/transport.js?v=2026-12-29.8"></script>
+<script>window.SG_VERSION='2026-12-29.9';</script>
+<script src="js/mqtt.js?v=2026-12-29.9"></script>
+<script src="js/transport.js?v=2026-12-29.9"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
 // 队列保底停留：AI 每 650ms 走一步，杀/无懈若直接被下一张覆盖只闪 650ms，
 // 玩家根本看不清（用户反馈「出杀无懈中间没牌」）。每张展示牌至少停留
 // stageHoldMs 才轮到下一张；积压时自动加速；轮到自己响应时快进到最新牌。
-var STAGE={items:[],queue:[],lastSeq:0,seeded:false,animSeq:0,holdUntil:0,timer:null,game:null};
+var STAGE={items:[],queue:[],lastSeq:0,seeded:false,fxSeq:0,animSeq:0,holdUntil:0,timer:null,game:null};
 function resetStage(){if(STAGE.timer)clearTimeout(STAGE.timer);
-  STAGE={items:[],queue:[],lastSeq:0,seeded:false,animSeq:0,holdUntil:0,timer:null,game:null};FX={};}
+  STAGE={items:[],queue:[],lastSeq:0,seeded:false,fxSeq:0,animSeq:0,holdUntil:0,timer:null,game:null};FX={};}
 function stageHoldMs(ev){
   var base=(ev.action==='play'||ev.action==='respond')?1500
     :(ev.action==='equip'||ev.action==='judge')?1200:900;
@@ -506,6 +588,9 @@ plus:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 3
 minus:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#9a8a76" stroke="#4a3a28" stroke-width="2"/><circle cx="15" cy="11" r="8" fill="#b03a2e" stroke="#5e1a12" stroke-width="1.8"/><path d="M10 11 L20 11" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'
 };
 var CARD_ART_FALLBACK='<rect x="14" y="8" width="36" height="32" rx="4" fill="none" stroke="#8a6420" stroke-width="2"/><path d="M32 13 L42 24 L32 35 L22 24Z" fill="none" stroke="#b03a2e" stroke-width="2.2"/><circle cx="32" cy="24" r="3.4" fill="#c9973f"/>';
+var GEN_IMG={caiwenji:1,caocao:1,caopi:1,caoren:1,daqiao:1,dengai:1,dianwei:1,diaochan:1,dongzhuo:1,ganning:1,guanyu:1,guojia:1,huanggai:1,huangyueying:1,huangzhong:1,huatuo:1,jiangwei:1,jiaxu:1,liubei:1,liushan:1,lusu:1,luxun:1,lvbu:1,lvmeng:1,machao:1,menghuo:1,pangde:1,pangtong:1,simayi:1,sunce:1,sunjian:1,sunquan:1,sunshangxiang:1,taishici:1,weiyan:1,wolong:1,xiahoudun:1,xiahouyuan:1,xiaoqiao:1,xuchu:1,xuhuang:1,xunyu:1,yuanshao:1,yuji:1,zhangfei:1,zhanghe:1,zhangjiao:1,zhangliao:1,zhaoyun:1,zhenji:1,zhoutai:1,zhouyu:1,zhugeliang:1,zhurong:1,zuoci:1};
+var CARD_IMG={bagua:1,baiyin:1,bingliang:1,chai:1,chitu:1,cixiong:1,dayuan:1,dilu:1,fangtian:1,guanshi:1,guding:1,hanbing:1,hualiu:1,huogong:1,jiedao:1,juedai:1,juedou:1,lebusishu:1,nanman:1,qilin:1,qinggang:1,qinglong:1,renwang:1,shandian:1,shun:1,taoyuan:1,tengjia:1,wanjian:1,wugu:1,wuxie:1,wuzhong:1,zhangba:1,zhuahuang:1,zhuge:1,zhuque:1,zixing:1};
+function genImgHTML(id){return GEN_IMG[id]?'<img loading="lazy" src="img/gen/'+id+'.webp" alt="">':null}
 function cardArtSVG(type){
   return '<svg viewBox="0 0 64 48" aria-hidden="true">'+(CARD_ART[type]||CARD_ART_FALLBACK)+'</svg>';
 }
@@ -531,8 +616,14 @@ function renderCardFace(c,cls,attrs){
   if(typeof c==='string')c={type:c};
   c=c||{};
   var type=c.type||'';
-  return '<div class="pcard paper cat-'+cardCat(type)+(isRed(c)?' red':'')+(cls?' '+cls:'')+'"'
-    +(attrs?' '+attrs:'')+' title="'+esc(cardName(type)+'：'+(CARD_DESC[type]||''))+'">'
+  var head='<div class="pcard paper cat-'+cardCat(type)+(isRed(c)?' red':'');
+  var tail='"'+(attrs?' '+attrs:'')+' title="'+esc(cardName(type)+'：'+(CARD_DESC[type]||''))+'">';
+  if(CARD_IMG[type]){
+    return head+' hasimg'+(cls?' '+cls:'')+tail
+      +'<img class="cardimg" loading="lazy" src="img/card/'+type+'.webp" alt="'+esc(cardName(type))+'">'
+      +suitCornerHTML(c)+'<div class="imgname">'+esc(cardName(type))+'</div></div>';
+  }
+  return head+(cls?' '+cls:'')+tail
     +'<div class="pchead">'+suitCornerHTML(c)+cardBannerHTML(type)+'</div>'
     +'<div class="pcart">'+cardArtSVG(type)+'</div>'
     +cardDescHTML(type)+'</div>';
@@ -682,6 +773,17 @@ function renderStage(g){
   }
   if(g.pending&&g.pending.actor===S.you)settle='';
   $('stagesettle').textContent=settle;
+  var piles=$('piles');
+  if(piles){
+    var dt=g.discardTop;
+    piles.innerHTML='<div class="pile">'+renderCardBack('')+'牌堆 '+(g.deckCount||0)+'</div>'
+      +'<div class="pile">'+(dt?renderCardFace(dt,'',''):'<div class="pcard paper back"><div class="backemblem">弃</div></div>')
+      +'弃牌 '+(g.discardCount||0)+'</div>';
+  }
+  if(main&&main.seq>STAGE.fxSeq){
+    STAGE.fxSeq=main.seq;
+    showPlayFx(main,g);
+  }
 }
 // 回合/响应高亮：整屏边缘光晕 + 顶部横幅（箭头指向当前座位）
 function seatAngle(seat,g){
@@ -737,7 +839,7 @@ function chipHTML(c,kind){
 }
 
 // 武将原创剪影头像（按姓名确定性变体：官帽/盔缨/布巾，不仿官方立绘）
-function generalArtHTML(name,kingdom){
+function generalArtHTML(name,kingdom,id){var gi=id&&genImgHTML(id);if(gi)return gi;
   var kc=KINGDOM_COLOR[kingdom]||'#6b6259';
   var h=0,s=String(name||'将');
   for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;
@@ -773,19 +875,19 @@ function generalCardHTML(d,id,sel){
   return '<div class="gencard paper'+(sel?' sel':'')+'" data-gen="'+esc(id)+'" data-lp="genpick:'+esc(id)+'" style="border-color:'+kc+'">'
     +'<div class="genbanner" style="background:linear-gradient(180deg,'+kc+','+kc+'cc)">'+esc(d.name||id)
     +(d.kingdom?' <span class="badge kingdom">'+esc(kingdomName(d.kingdom))+'</span>':'')+'</div>'
-    +'<div class="genart">'+generalArtHTML(d.name||id,d.kingdom)+'</div>'
+    +'<div class="genart">'+generalArtHTML(d.name||id,d.kingdom,id)+'</div>'
     +'<div class="hp">'+heartsHTML(d.hp||0,d.hp||0)+' 体力 '+(d.hp||'?')+'</div>'
     +'<div class="genskills">'+skills+'</div></div>';
 }
 // 围桌座位坐标（百分比中心点，自己固定底部中央，其余按座位顺序左/上/右分布）
 var SEAT_POS={
- 2:[[50,16]],
- 3:[[86,34],[14,34]],
- 4:[[89,52],[50,15],[11,52]],
- 5:[[89,65],[68,16],[32,16],[11,65]],
- 6:[[89,71],[89,27],[50,14.5],[11,27],[11,71]],
- 7:[[89,73],[89,29],[65,15],[35,15],[11,29],[11,73]],
- 8:[[89,74.5],[89,30],[68,16],[50,14.5],[32,16],[11,30],[11,74.5]]
+ 2:[[50,23]],
+ 3:[[90,40],[10,40]],
+ 4:[[91,56],[50,22],[9,56]],
+ 5:[[91,60],[68,22],[32,22],[9,60]],
+ 6:[[91,72],[91,34],[50,21],[9,34],[9,72]],
+ 7:[[91,73],[91,35],[66,22],[34,22],[9,35],[9,73]],
+ 8:[[91,74],[91,36],[69,22],[50,20],[31,22],[9,36],[9,74]]
 };
 function seatStyle(p,g){
   var n=g.players.length;
@@ -810,6 +912,7 @@ function seatHTML(p,g){
   var fxHTML=fxFresh?'<span class="fxfloat '+(fx.amount<0?'dmg':'heal')
     +'" style="animation-delay:-'+((Date.now()-fx.at)/1000).toFixed(2)+'s">'
     +(fx.amount>0?'+':'')+fx.amount+'</span>':'';
+  var roleQ=p.role==='lord'?'<span class="roleq lord">主公</span>':(p.roleName?'<span class="roleq" title="'+esc(p.roleName)+'">'+esc(p.roleName[0])+'</span>':'<span class="roleq">?</span>');
   var roleBadge=p.roleName?'<span class="badge'+(p.role==='lord'?' lord':'')+'">'+esc(p.roleName)+'</span>':''; // 身份未明不占位，技能名优先显示
   var stateBadges=(g.phase==='playing'&&g.pending&&g.pending.actor===p.seat
       ?'<span class="badge actbadge">⚠响应中</span>'
@@ -825,8 +928,8 @@ function seatHTML(p,g){
   var voice=p.isAI?'':'<span data-vseat="'+p.seat+'">'+voiceBadge(p.seat)+'</span>';
   if(p.seat===S.you){
     return '<div class="'+cls+'" data-seat="'+p.seat+'" data-lp="general:'+p.seat+'" title="'+esc(title)+'" style="border-color:'+kc+'">'
-      +fxHTML
-      +'<div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom)+'</div>'
+      +fxHTML+roleQ
+      +'<div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom,p.general)+'</div>'
       +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')
       +(p.kingdom?' <span class="badge kingdom">'+esc(kingdomName(p.kingdom))+'</span>':'')+'</div>'
       +'<div class="nm">'+esc(p.name)+'（你）'+roleBadge+stateBadges+'</div></div>'
@@ -835,15 +938,48 @@ function seatHTML(p,g){
       +voice+'</div>';
   }
   return '<div class="'+cls+'" data-seat="'+p.seat+'" data-lp="general:'+p.seat+'" title="'+esc(title)+'" style="'+seatStyle(p,g)+'border-color:'+kc+'">'
-    +fxHTML
-    +'<div class="seathead"><div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom)+'</div>'
-    +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')+'</div>'
-    +'<div class="nm">'+esc(p.name)+'</div></div>'
-    +'<div class="hpbox">❤'+p.hp+'/'+(p.maxHp||'?')+'</div></div>'
+    +fxHTML+roleQ
+    +'<div class="seathead"><div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom,p.general)+'</div>'
+    +'<div class="hpbox">❤'+p.hp+'/'+(p.maxHp||'?')+'</div>'
     +'<div class="seatmeta"><span>🂠'+(p.handCount||0)+'</span>'
     +'<span class="skills">'+esc(skills.map(function(sk){return sk.name}).join('·'))+'</span>'
-    +roleBadge+voice+'</div>'
-    +'<div class="chips">'+stateBadges+chips+'</div></div>';
+    +voice+'</div>'
+    +'<div class="chips">'+stateBadges+chips+'</div>'
+    +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')+'</div>'
+    +'<div class="nm">'+esc(p.name)+'</div></div></div></div>';
+}
+
+
+// 出牌箭头线 + 牌名大字特效
+function showPlayFx(ev,g){
+  var bn=$('bigname'),al=$('arrowlayer');
+  var names=(ev.cards||[]).filter(function(c){return !c.hidden}).map(function(c){return cardName(c.type)});
+  if(bn&&names.length&&(ev.action==='play'||ev.action==='respond'||ev.action==='equip')){
+    bn.textContent='【'+names.join('】【')+'】';
+    bn.className='';void bn.offsetWidth;bn.className='show';
+  }
+  if(!al)return;
+  var table=$('table').getBoundingClientRect();
+  function ctr(seat){
+    var el=document.querySelector('.pl[data-seat="'+seat+'"]');
+    if(!el)return null;var r=el.getBoundingClientRect();
+    return {x:r.left-table.left+r.width/2,y:r.top-table.top+r.height/2};
+  }
+  var from=ev.seat!=null?ctr(ev.seat):null;
+  var tgts=(ev.targets||[]).filter(function(t){return t!==ev.seat});
+  if(!from||!tgts.length){al.innerHTML='';return}
+  var html='<svg viewBox="0 0 '+table.width+' '+table.height+'" preserveAspectRatio="none" aria-hidden="true">'
+    +'<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">'
+    +'<path d="M0 0 L9 4.5 L0 9 Z" fill="#ffe9b8"/></marker></defs>';
+  tgts.forEach(function(t){
+    var to=ctr(t);if(!to)return;
+    var mx=(from.x+to.x)/2,my=(from.y+to.y)/2-26;
+    html+='<path class="arrowline" data-arrow="1" marker-end="url(#ah)" d="M'+from.x.toFixed(1)+' '+from.y.toFixed(1)
+      +' Q'+mx.toFixed(1)+' '+my.toFixed(1)+' '+to.x.toFixed(1)+' '+to.y.toFixed(1)+'"/>';
+  });
+  al.innerHTML=html+'</svg>';
+  clearTimeout(showPlayFx._t);
+  showPlayFx._t=setTimeout(function(){al.innerHTML=''},1500);
 }
 
 // 铁索连环锁链连线：被横置（chained）的存活玩家座位头像之间画锁链，解除/传导后自动消失
@@ -1257,9 +1393,12 @@ function render(){
   });
   // 手牌
   var hand=m&&m.hand?m.hand:[];
-  $('hand').innerHTML=hand.map(function(c){
+  $('hand').innerHTML=hand.map(function(c,hi){
+    var rot=hand.length>1?((hi-(hand.length-1)/2)*3.2).toFixed(1):0;
+    var lift=hand.length>1?Math.abs(hi-(hand.length-1)/2)*2.2:0;
     return renderCardFace(c,selected[c.id]?'sel':'',
-      'data-card="'+c.id+'" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'"');
+      'data-card="'+c.id+'" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'"'
+      +' style="transform:rotate('+rot+'deg) translateY('+lift.toFixed(1)+'px)"');
   }).join('')||'<div class="nohand">'+(g.phase==='select'?'选将完成后发牌':'没有手牌')+'</div>';
   Array.prototype.forEach.call(document.querySelectorAll('[data-card]'),function(el){
     el.onclick=function(){handClick(+el.getAttribute('data-card'))};
@@ -1283,6 +1422,12 @@ function render(){
   logEl.innerHTML=(g.log||[]).map(function(l){return '<div>'+esc(l)+'</div>'}).join('')
     +chatLines.slice(-5).map(function(l){return '<div style="color:#e8c87a">'+esc(l)+'</div>'}).join('');
   logEl.scrollTop=logEl.scrollHeight;
+  var wr=$('warreport');
+  if(wr){
+    var lines=(g.log||[]).slice(-3);
+    wr.classList.toggle('hidden',!lines.length||g.phase==='select');
+    wr.innerHTML='<b>战报</b><br>'+lines.map(function(l){return esc(l)}).join('<br>');
+  }
   tickCountdown();
 }
 

@@ -2365,6 +2365,7 @@ export function viewFor(st,seat){
   return {
     size:st.size,phase:st.phase,winner:st.winner,round:st.round,
     turnSeat:st.turnSeat,stage:st.stage,deckCount:st.deck.length,you:seat,
+    discardCount:st.discard.length,discardTop:st.discard.length?st.discard[st.discard.length-1]:null,
     select:sel,
     pending:st.pending?{
       kind:st.pending.kind,actor:st.pending.actor,need:st.pending.need||null,
