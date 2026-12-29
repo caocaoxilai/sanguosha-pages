@@ -1,4 +1,4 @@
-// 播报与 AI 出牌速度同步测试：AI 连出多牌时播报等中央展示、顺序一致、
+// 播报同步测试：出牌即播报与中央展示同刻（慢速档不滞后）、顺序一致、
 // 积压只跳非关键牌（杀/无懈/桃/乐不思蜀不丢）、AI 间隔随积压放慢、关播报恢复原速。
 // 运行：node test/announce-pace-test.mjs
 import { createServer } from 'node:http';
@@ -51,7 +51,7 @@ const browser = await chromium.launch({
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
 page.on('pageerror', e => console.log('[pageerror]', e.message));
 await page.goto(base);
-assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-29.15', '版本 2026-12-29.15');
+assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-29.16', '版本 2026-12-29.16');
 
 // 桩 Audio：记录播放顺序，手动触发 onended 推进
 const result = await page.evaluate(async () => {
@@ -72,8 +72,12 @@ const result = await page.evaluate(async () => {
     events.push({ seq: i * 2 + 2, kind: 'show', seat: 1, action: 'play', cards: [{ type: c, suit: 'spade', num: 7 }], targets: [0], targetNames: ['我'] });
   });
   S = { started: true, you: 0, game: { events, eventSeq: 12 } };
+  const t0 = Date.now();
   ingestStageEvents(S.game);
+  pumpStageQueue();
+  const stageImmediate = STAGE.items.map(e => e.cards[0].type);
   processAnnounce();
+  const firstDelay = ANN.lastStartAt - t0;
   const playedBeforeStage = window.__played.slice();
   const paceDuring = window.__SG_PACE_EXTRA_MS;
   const queuedAfterTrim = ANN.queue.map(q => q.card);
@@ -91,18 +95,20 @@ const result = await page.evaluate(async () => {
   const paceAfter = window.__SG_PACE_EXTRA_MS;
   ANN.on = false; updatePace();
   const paceOff = window.__SG_PACE_EXTRA_MS;
-  return { playedBeforeStage, paceDuring, queuedAfterTrim, stageOrder,
+  return { playedBeforeStage, paceDuring, queuedAfterTrim, stageOrder, stageImmediate, firstDelay,
            played: window.__played, paceAfter, paceOff,
            rates: window.__audios.map(a => a.playbackRate) };
 });
-assert(result.playedBeforeStage.length === 0, '展示未升牌前播报不开口（等中央大卡）');
+assert(result.playedBeforeStage.length === 1, '出牌即播报：第一张当刻开口 ' + result.playedBeforeStage);
+assert(result.firstDelay < 300, '慢速档出牌到播报开始延迟<300ms: ' + result.firstDelay);
+assert(JSON.stringify(result.stageImmediate) === JSON.stringify(['sha','wuxie','nanman','tao','chai','lebusishu']),
+  '中央展示即时升牌不排队滞后: ' + result.stageImmediate.join(','));
 assert(result.paceDuring > 0, '积压时 AI 节流 extra>0: ' + result.paceDuring);
 for (const k of ['sha', 'wuxie', 'tao', 'lebusishu'])
-  assert(result.queuedAfterTrim.includes(k), '积压不丢关键牌 ' + k + ' 队列=' + result.queuedAfterTrim.join(','));
+  assert(result.queuedAfterTrim.includes(k)||result.playedBeforeStage.join().includes(k), '积压不丢关键牌 ' + k + ' 队列=' + result.queuedAfterTrim.join(','));
 assert(!result.queuedAfterTrim.includes('nanman') && !result.queuedAfterTrim.includes('chai'),
   '积压只跳非关键牌（南蛮/过河拆桥）');
-assert(JSON.stringify(result.stageOrder) === JSON.stringify(['sha','wuxie','nanman','tao','chai','lebusishu']),
-  '中央展示顺序完整: ' + result.stageOrder.join(','));
+assert(result.stageOrder.length === 0, '展示队列无残留积压');
 const playedCards = result.played.map(s => s.replace('voice/card_', '').replace('.mp3', ''));
 assert(JSON.stringify(playedCards) === JSON.stringify(['sha','wuxie','tao','lebusishu']),
   '播报顺序与展示一致且关键牌全播: ' + playedCards.join(','));

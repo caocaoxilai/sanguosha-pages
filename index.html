@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.15) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.16) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -283,7 +283,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-29.15) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-29.16) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -588,9 +588,9 @@ body.targeting #actions button{pointer-events:auto!important}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.15';</script>
-<script src="js/mqtt.js?v=2026-12-29.15"></script>
-<script src="js/transport.js?v=2026-12-29.15"></script>
+<script>window.SG_VERSION='2026-12-29.16';</script>
+<script src="js/mqtt.js?v=2026-12-29.16"></script>
+<script src="js/transport.js?v=2026-12-29.16"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -802,12 +802,14 @@ function ingestStageEvents(g){
 // 展示队列推进：保底停留到期才把下一张升为中央大卡；定时器到点重绘中央区。
 function pumpStageQueue(){
   var now=Date.now();
-  while(STAGE.queue.length&&now>=STAGE.holdUntil){
+  // 即时升牌：出牌当刻中央就显示并飞牌，与播报同刻。旧版等保底停留(1500ms)，
+  // 慢速档AI间隔1200ms<停留，队列越积越滞后，播报跟着迟到。上一张进recent小卡仍可看。
+  while(STAGE.queue.length){
     var ev=STAGE.queue.shift();
     STAGE.items.push(ev);
     if(STAGE.items.length>6)STAGE.items=STAGE.items.slice(-6);
     STAGE.holdUntil=now+stageHoldMs(ev);
-    announceForShow(ev); // 播报与中央展示对齐：牌升为大卡的同一刻才开口念牌名
+    announceForShow(ev); // 展示即时升牌，播报事件同刻到达即开口，两者同步
   }
   updatePace();
   if(STAGE.timer){clearTimeout(STAGE.timer);STAGE.timer=null}
@@ -1754,7 +1756,7 @@ var ANN={on:localStorage.getItem('sg_announce')!=='0',lastSeq:0,prevStarted:null
 var ANN_KEY={sha:1,huosha:1,leisha:1,wuxie:1,tao:1,lebusishu:1};
 function announceClipOf(ev){
   if(!ev)return null;
-  if(ev.kind==='card')return {key:'card:'+ev.card,card:ev.card,text:CARD_NAME[ev.card]||ev.card,seq:ev.seq,at:Date.now(),ready:false,keyCard:!!ANN_KEY[ev.card]};
+  if(ev.kind==='card')return {key:'card:'+ev.card,card:ev.card,text:CARD_NAME[ev.card]||ev.card,seq:ev.seq,at:Date.now(),ready:true,keyCard:!!ANN_KEY[ev.card]};
   if(ev.kind==='dying')return {key:'phrase:濒死求桃',text:'濒死求桃',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
   if(ev.kind==='death')return {key:'phrase:阵亡',text:'阵亡',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
   if(ev.kind==='win')return {key:'phrase:'+(ev.text||''),text:ev.text||'',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
@@ -1764,7 +1766,7 @@ function announceClipOf(ev){
 // 播报关闭时 extra=0，AI 恢复所选档位速度。真人出牌走 action 消息，不受节流影响。
 function updatePace(){
   var backlog=STAGE.queue.length+ANN.queue.length+(ANN.speaking?1:0);
-  var extra=ANN.on?Math.min(1800,backlog*450):0;
+  var extra=ANN.on?Math.min(1800,(ANN.speaking?900:0)+ANN.queue.length*600):0;
   window.__SG_PACE_EXTRA_MS=extra;
   window.__SG_PACE_STATE={stage:STAGE.queue.length,ann:ANN.queue.length,speaking:ANN.speaking,extra:extra,on:ANN.on};
 }
@@ -1786,13 +1788,9 @@ function speakNext(){
   updatePace();
   if(ANN.speaking||!ANN.queue.length)return;
   var item=ANN.queue[0];
-  // 牌名播报等对应卡牌升为中央大卡（announceForShow 置 ready）才开口，与展示同步；
-  // 兜底：等超过 2.6 秒还没等到展示（无对应 show 事件）就直接念，不无限堵队列。
-  if(!item.ready&&Date.now()-item.at<2600){
-    if(!ANN.timer)ANN.timer=setTimeout(function(){ANN.timer=null;speakNext()},300);
-    return;
-  }
+  // 出牌即播报：事件到达当刻开口，与中央飞牌同刻，不再等展示队列。
   ANN.queue.shift();
+  item.startedAt=Date.now();ANN.lastStartAt=item.startedAt;ANN.lastCard=item.card||null;
   ANN.speaking=true;
   var done=function(){ANN.speaking=false;ANN.audio=null;speakNext()};
   var a=ANN.cache[item.key];
