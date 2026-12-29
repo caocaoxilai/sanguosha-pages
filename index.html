@@ -435,6 +435,32 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  #warreport{left:33%;width:158px;max-height:36px;font-size:9px}
  .pl.selfseat .badge.kingdom,.pl.selfseat .hpn{display:none}
 }
+
+/* ---------- v.12 操作按钮移到牌桌中央偏下（手牌上方） ---------- */
+#actiondock{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:12;
+ width:min(560px,58vw);pointer-events:none;display:flex;justify-content:center}
+#actions{pointer-events:none;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-content:center;
+ max-height:92px;overflow-y:auto;padding:2px;scrollbar-width:none}
+#actions::-webkit-scrollbar{display:none}
+#actions:empty{display:none}
+#actions button{pointer-events:auto;flex:0 1 auto;min-height:42px;padding:9px 18px;font-size:14.5px;font-weight:800;
+ border-radius:999px;box-shadow:0 5px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+#actions button:disabled{opacity:.55}
+#actioncol{flex-basis:188px}
+#carddesc{flex:1}
+#warreport{left:23%}
+body.targeting #actiondock,body.targeting #actions{pointer-events:none!important}
+body.targeting #actions button{pointer-events:auto!important}
+@media (orientation:landscape) and (max-height:430px){
+ #actiondock{bottom:5px;width:min(520px,56vw)}
+ #actions{max-height:84px;gap:6px}
+ #actions button{min-height:38px;padding:7px 14px;font-size:13.5px}
+}
+@media (orientation:landscape) and (max-height:320px){
+ #actiondock{bottom:3px}
+ #actions{max-height:72px}
+ #actions button{min-height:34px;padding:6px 12px;font-size:12.5px}
+}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -525,6 +551,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
       <div id="modebar" class="hidden"></div>
       <div id="poolwrap" class="hidden"><div id="poollabel">点选一张牌：</div><div id="pool"></div></div>
     </div>
+    <div id="actiondock"><div id="actions"></div></div>
     <div id="playerinfo" class="paper hidden"></div>
   </div>
   <div id="selectwrap" class="hidden"></div>
@@ -533,7 +560,6 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
     <div id="hand"></div>
     <div id="actioncol">
       <div id="carddesc"></div>
-      <div id="actions"></div>
     </div>
   </div>
   <div id="logwrap" class="hidden">
@@ -547,9 +573,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.11';</script>
-<script src="js/mqtt.js?v=2026-12-29.11"></script>
-<script src="js/transport.js?v=2026-12-29.11"></script>
+<script>window.SG_VERSION='2026-12-29.12';</script>
+<script src="js/mqtt.js?v=2026-12-29.12"></script>
+<script src="js/transport.js?v=2026-12-29.12"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。

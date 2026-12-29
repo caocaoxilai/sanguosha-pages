@@ -27,7 +27,7 @@ const page = await ctx.newPage();
 page.on('pageerror', e=>console.log('[pageerror]',e.message));
 await page.goto(base);
 const assert=(c,m)=>{ if(!c) throw new Error('ASSERT: '+m); console.log('ok -',m); };
-assert(await page.evaluate(()=>window.SG_VERSION)==='2026-12-29.11','版本 2026-12-29.11');
+assert(await page.evaluate(()=>window.SG_VERSION)==='2026-12-29.12','版本 2026-12-29.12');
 
 // 注入确定性对局状态：自己回合，手牌 杀/铁索连环/桃
 await page.evaluate(() => {
@@ -63,6 +63,24 @@ await page.click('.pl[data-seat="1"]');
 bs = await btnText();
 assert(bs.some(b=>b.t.includes('牌 1/1')&&b.t.includes('目标 1/1')&&!b.d), '点目标后 目标1/1 确认可点');
 assert(await page.evaluate(()=>document.querySelector('.pl[data-seat="1"]').classList.contains('targetsel')), '目标座位高亮 targetsel');
+// v.12 操作按钮在牌桌中央偏下、手牌上方，不遮中央牌，容器穿透
+const geo = await page.evaluate(() => {
+  const r = e => { const b=e.getBoundingClientRect(); return {x:b.x,y:b.y,w:b.width,h:b.height,cx:b.x+b.width/2,cy:b.y+b.height/2,bottom:b.bottom,top:b.top}; };
+  const dock=r(document.querySelector('#actiondock')), hand=r(document.querySelector('#hand')),
+        stage=r(document.querySelector('#stagecards')), seat=document.querySelector('.pl[data-seat="2"]'), sr=r(seat);
+  const el=document.elementFromPoint(sr.cx,sr.cy);
+  return {dock,hand,stage,vw:innerWidth,vh:innerHeight,
+    dockPE:getComputedStyle(document.querySelector('#actiondock')).pointerEvents,
+    btnPE:getComputedStyle(document.querySelector('#actions button')).pointerEvents,
+    seatHit: !!(el&&el.closest&&el.closest('.pl[data-seat="2"]'))};
+});
+assert(Math.abs(geo.dock.cx-geo.vw/2)<8, '操作按钮横向居中 cx='+geo.dock.cx+' vw='+geo.vw);
+assert(geo.dock.cy/geo.vh>0.55&&geo.dock.cy/geo.vh<0.85, '操作按钮纵向中央偏下 cy%='+(geo.dock.cy/geo.vh).toFixed(2));
+assert(geo.dock.bottom<=geo.hand.top+2, '操作按钮在手牌上方 dockBottom='+geo.dock.bottom+' handTop='+geo.hand.top);
+assert(geo.dock.top>=geo.stage.bottom-4, '操作按钮不遮中央出牌区 dockTop='+geo.dock.top+' stageBottom='+geo.stage.bottom);
+assert(geo.dockPE==='none'&&geo.btnPE==='auto', '按钮区外穿透、按钮可点 '+geo.dockPE+'/'+geo.btnPE);
+assert(geo.seatHit, '选目标座位不被按钮区拦截');
+await page.screenshot({path:new URL('./action-dock.png',import.meta.url).pathname});
 await clickBtn('确认');
 let sent = await page.evaluate(()=>window.__sent);
 assert(sent.length===1 && sent[0].action.type==='play' && sent[0].action.as==='sha' && sent[0].action.target===1, '杀成功发出 play 动作 target=1');
@@ -87,6 +105,17 @@ await page.click('[data-card="3"]');
 await clickBtn('使用【桃】');
 sent = await page.evaluate(()=>window.__sent);
 assert(sent.length===1 && sent[0].action.as==='tao', '桃直接使用正常');
+
+// --- 响应窗口：打出/放弃同在中央按钮区，真鼠标点击放弃 ---
+await page.evaluate(()=>{ window.__sent=[]; S.game.turnSeat=1;
+  S.game.pending={kind:'shan',actor:0,prompt:'是否打出闪',deadlineMs:15000}; render(); });
+bs = await btnText();
+assert(bs.some(b=>b.t.includes('打出所选牌'))&&bs.some(b=>b.t==='放弃'), '响应按钮打出/放弃齐全: '+JSON.stringify(bs));
+const abandonBox = await page.evaluate(()=>{const b=[...document.querySelectorAll('#actions button')].find(x=>x.textContent==='放弃');
+  const r=b.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};});
+await page.mouse.click(abandonBox.x,abandonBox.y);
+sent = await page.evaluate(()=>window.__sent);
+assert(sent.length===1&&sent[0].action.type==='pass', '真点击放弃发出 pass');
 
 await browser.close(); server.close();
 console.log('PLAY SELECT TEST PASS');
