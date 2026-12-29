@@ -65,7 +65,7 @@ const browser = await chromium.launch({
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
 page.on('pageerror', e => console.log('[pageerror]', e.message));
 await page.goto(base);
-assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-30.17', '版本 2026-12-30.17');
+assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-30.18', '版本 2026-12-30.18');
 const sel = () => page.evaluate(() => ({
   speed: window.__SG_AI_SPEED,
   stored: localStorage.getItem('sg_ai_speed'),

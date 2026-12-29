@@ -14,8 +14,8 @@ for (const [needle, label] of [
   ['env(safe-area-inset-top', 'safe-area-inset 安全区'],
   ['-webkit-touch-callout:none', '-webkit-touch-callout:none'],
   ['user-select:none', 'user-select none'],
-  ['js/lines.js?v=2026-12-30.17', 'lines.js 脚本标签带版本'],
-  ["SG_VERSION='2026-12-30.17'", '版本号 2026-12-30.17'],
+  ['js/lines.js?v=2026-12-30.18', 'lines.js 脚本标签带版本'],
+  ["SG_VERSION='2026-12-30.18'", '版本号 2026-12-30.18'],
   ['sg_stats', '战绩 localStorage'], ['sg_lines', '台词开关 localStorage'], ['sg_fx', '特效开关 localStorage'],
   ['restartIce', 'ICE restart'], ['visibilitychange', '后台回来恢复'],
 ]) assert(html.includes(needle), '静态: ' + label);
@@ -289,7 +289,7 @@ assert(voice.recovered, 'ICE 恢复清定时器/重试计数');
 assert(voice.retryScheduled, 'ICE failed 排队 ICE restart 重连');
 assert(voice.closed, '关闭 peer 清理');
 assert(voice.micDenied, '麦克风权限拒绝中文提示');
-assert(voice.diag.includes('连接状态') && voice.diag.includes('2026-12-30.17'), '诊断面板含连接状态与版本');
+assert(voice.diag.includes('连接状态') && voice.diag.includes('2026-12-30.18'), '诊断面板含连接状态与版本');
 
 await browser.close(); server.close();
 console.log('UPGRADE UI TEST PASS');

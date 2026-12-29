@@ -2456,14 +2456,34 @@ function aiThreat(st,p){ // 公开威胁：手牌数+装备+体力
   return p.hand.length*1.2+p.hp*1.5+
     Object.values(p.equip).reduce((s,c)=>s+equipValue(c)*0.7,0);
 }
+// 公开身份：只有主公（开局公开）与阵亡亮明者可读 role；其余一律不可见，AI 只靠公开行为推断
+function aiPublicRole(st,t){
+  if(t.seat===lordSeat(st))return 'lord';
+  if(!t.alive&&t.revealed)return t.role; // 阵亡已亮明
+  return null;
+}
+function aiDeadRebels(st){return st.players.filter(p=>aiPublicRole(st,p)==='rebel').length}
 function aiRebelsExtinct(st){ // 反贼是否已全灭（由阵亡亮明+身份配比公开推得）
   const total=(ROLE_DIST[st.size]||[])[2]||0;
-  return st.players.filter(p=>!p.alive&&p.role==='rebel').length>=total;
+  return aiDeadRebels(st)>=total;
 }
 function aiSpyLate(st){ // 内奸转入平衡/收割：反贼全灭、只剩至多1名反贼或场上至多3人
   const total=(ROLE_DIST[st.size]||[])[2]||0;
-  const dead=st.players.filter(p=>!p.alive&&p.role==='rebel').length;
-  return total-dead<=1||aliveSeats(st).length<=3;
+  return total-aiDeadRebels(st)<=1||aliveSeats(st).length<=3;
+}
+// 灵活平衡：不改规则，按人数/公开局势动态调节 AI 策略强度。
+// 偶数局（6/8）反贼人数占优 -> 主忠更积极护主补刀、反贼收敛无脑集火；奇数局保持原样。
+// 主公残血时护主权重再升；反贼已死大半时回落，避免一边倒。
+function aiBalance(st){
+  const even=st.size%2===0;
+  const lord=P(st,lordSeat(st));
+  const totalRebels=(ROLE_DIST[st.size]||[])[2]||0;
+  const rebelsLeft=totalRebels-aiDeadRebels(st);
+  const tune=(typeof globalThis!=='undefined'&&globalThis.__AI_BAL)||{};
+  let guard=even?(tune.guard??3.2):1, finish=even?(tune.finish??2.6):1, rebelFocus=even?(tune.rebelFocus??0.9):1;
+  if(lord&&lord.hp<=2){guard*=1.25;rebelFocus*=0.92}
+  if(rebelsLeft<=1){guard=Math.min(guard,1.1);finish=Math.min(finish,1.15);rebelFocus=Math.max(rebelFocus,0.9)}
+  return {even,guard,finish,rebelFocus};
 }
 // 公开行为 -> 每名其他玩家的反贼/忠臣嫌疑分
 function aiBeliefs(st,seat){
@@ -2493,9 +2513,11 @@ function aiBeliefs(st,seat){
     }
   }
   const add=(s,role,v)=>{if(b[s])b[s][role]=Math.min(12,b[s][role]+v)};
+  const bal=aiBalance(st);
+  const guardW=(me.role==='lord'||me.role==='loyal')?bal.guard:1; // 偶数局主忠对打主公者识别更敏锐（仍只看公开行为）
   // 第一遍：对主公/对我/主公对他人的行为，信号最强
   for(const {a,t,k,w} of acts){
-    if(t===lord&&a!==lord){k==='h'?add(a,'rebel',3*w):add(a,'loyal',2.5*w)}
+    if(t===lord&&a!==lord){k==='h'?add(a,'rebel',3*w*guardW):add(a,'loyal',2.5*w)}
     else if(a===lord){k==='h'?add(t,'rebel',w):add(t,'loyal',w)}
     else if(t===seat){
       if(me.role==='loyal')k==='h'?add(a,'rebel',2.5*w):add(a,'loyal',2*w);
@@ -2516,9 +2538,10 @@ function aiStance(st,seat,tSeat,b){
   const me=P(st,seat),t=P(st,tSeat);
   if(!t||tSeat===seat)return -99;
   b=b||aiBeliefs(st,seat);
-  const alive=aliveSeats(st).length,late=aiSpyLate(st);
-  if(t.role==='lord'){
-    if(me.role==='rebel')return 100; // 反贼集火主公
+  const alive=aliveSeats(st).length,late=aiSpyLate(st),bal=aiBalance(st);
+  const pub=aiPublicRole(st,t); // 未公开身份为 null，绝不读 t.role
+  if(pub==='lord'){
+    if(me.role==='rebel')return 100*bal.rebelFocus; // 反贼打主公（偶数局收敛无脑集火）
     if(me.role==='loyal')return -100; // 忠臣绝不主动打主公
     if(me.role==='spy'){ // 内奸：前期伪装护主，后期才收割（且不早于只剩两人时下死手）
       if(alive<=2)return 100;
@@ -2527,21 +2550,36 @@ function aiStance(st,seat,tSeat,b){
     }
     return 0;
   }
-  if(t.revealed){ // 阵亡亮明/已知身份
-    if(me.role==='rebel')return t.role==='rebel'?-50:t.role==='loyal'?30:15;
-    if(me.role==='spy')return t.role==='rebel'?30:late?40:-20;
-    return t.role==='rebel'?50:t.role==='spy'?25:-50; // 主公/忠臣视角
+  if(pub){ // 阵亡亮明身份
+    if(me.role==='rebel')return pub==='rebel'?-50:pub==='loyal'?30:15;
+    if(me.role==='spy')return pub==='rebel'?30:late?40:-20;
+    return pub==='rebel'?50:pub==='spy'?25:-50; // 主公/忠臣视角
   }
   const diff=(b[tSeat]?b[tSeat].rebel-b[tSeat].loyal:0);
   if(me.role==='rebel')return 2-diff*4; // 像反贼=队友，像忠臣=敌人，中立弱敌
-  if(me.role==='spy')return late?12-diff*2:2+diff*4; // 前期帮主公打反贼，后期谁都打
-  return 2+diff*4; // 主公/忠臣：打主公者最可疑
+  if(me.role==='spy')return late?12-diff*2:2+diff*4*(bal.even?1.2:1); // 前期帮主公打反贼（偶数局更积极），后期谁都打
+  return 2+diff*4*((me.role==='lord'||me.role==='loyal')?bal.guard:1); // 主公/忠臣：打主公者最可疑
 }
 function aiTargetScore(st,seat,t,b){
-  const stance=aiStance(st,seat,t.seat,b);
+  const me=P(st,seat),stance=aiStance(st,seat,t.seat,b),bal=aiBalance(st);
   const cf=stance>=15?1:stance>=5?0.7:0.45; // 没把握时不因残血乱补刀中立者
-  return stance+cf*((t.maxHp-t.hp)*3+(t.hp===1?18:t.hp===2?8:0)+Math.max(0,4-t.hand.length)*2)
+  const finishW=(me.role==='lord'||me.role==='loyal')?bal.finish:1; // 偶数局主忠集火补刀残血疑似反贼
+  let v=stance+cf*finishW*((t.maxHp-t.hp)*3+(t.hp===1?18:t.hp===2?8:0)+Math.max(0,4-t.hand.length)*2)
     -t.hand.length*0.8+aiThreat(st,t)*0.7-distance(st,seat,t.seat)*1.5;
+  // 分散/不确定性：身份未确认（stance 不高）时加确定性伪随机扰动，
+  // 且近期已被多人攻击的未确认目标降权，避免全场抓着同一个人打
+  if(!aiPublicRole(st,t)&&stance<25){
+    const h=((seat+1)*73856093)^((t.seat+1)*19349663)^((st.turnCount||0)*83492791)^((st.round||1)*2971215073);
+    v+=(((h>>>0)%1000)/1000-0.5)*(stance>=15?4:11)*(((typeof globalThis!=='undefined'&&globalThis.__AI_BAL)||{}).jitter??0.4);
+    let recentHits=0;
+    for(const ev of (st.events||[]).slice(-40)){
+      if(ev.kind==='show'&&ev.action==='play'&&(ev.targets||[]).includes(t.seat)&&
+         (ev.cards||[]).some(c=>c&&['sha','huosha','leisha','juedou'].includes(c.type)))recentHits++;
+    }
+    if(recentHits>=2)v-=(recentHits-1)*3.5;
+  }
+  if((st.round||1)>20&&stance>0)v+=((st.round-20)*0.8); // 残局推进：越拖越主动收割，防僵局
+  return v;
 }
 function aiEnemies(st,seat,b){
   b=b||aiBeliefs(st,seat);
@@ -2608,7 +2646,9 @@ function aiBestChaiShun(st,seat,trick,card,b){
       if(!best||v>best.v)best={t,v,zone};
     }
   }
-  return best&&best.v>=6?best:null;
+  const bal=aiBalance(st),me=P(st,seat);
+  const th=(bal.even&&(me.role==='lord'||me.role==='loyal'))?3.5:6; // 偶数局主忠更积极拆顺疑似反贼装备/救援判定区
+  return best&&best.v>=th?best:null;
 }
 function aiAoeValue(st,seat,type,b){ // 南蛮/万箭净收益（会误伤队友/主公时不放）
   let v=0;
@@ -2618,7 +2658,7 @@ function aiAoeValue(st,seat,type,b){ // 南蛮/万箭净收益（会误伤队友
     if(type==='nanman'&&(hasSkill(st,t.seat,'juxiang')||hasSkill(st,t.seat,'huoshou')))continue;
     const s=aiStance(st,seat,t.seat,b);
     if(s>5)v+=(t.hp===1?14:8)-t.hand.length*0.5;
-    else if(s<-5)v-=(t.role==='lord'?20:12);
+    else if(s<-5)v-=(t.seat===lordSeat(st)?20:12);
     else v-=3;
   }
   return v;
@@ -2801,10 +2841,12 @@ export function aiAction(st,seat){
     if(!opts.length)return null;
     const strong={lvbu:3,zhugeliang:3,guojia:3,simayi:2,caocao:2,zhaoyun:2,guanyu:2,
       zhangfei:2,huanggai:2,sunshangxiang:2,diaochan:2,zhenji:2,huatuo:2,liubei:2};
+    const bal=aiBalance(st);
+    const pickW=bal.even?((p.role==='lord'||p.role==='loyal')?1.7:p.role==='rebel'?0.55:1):1;
     const best=[...opts].sort((x,y)=>{
       const gx=genById(x),gy=genById(y);
-      const sx=gx.hp*2+gx.skills.length*1.5+(strong[x]||0)+(p.role==='lord'?gx.hp:0);
-      const sy=gy.hp*2+gy.skills.length*1.5+(strong[y]||0)+(p.role==='lord'?gy.hp:0);
+      const sx=gx.hp*2+gx.skills.length*1.5+(strong[x]||0)*pickW+(p.role==='lord'?gx.hp:0);
+      const sy=gy.hp*2+gy.skills.length*1.5+(strong[y]||0)*pickW+(p.role==='lord'?gy.hp:0);
       return sy-sx;
     })[0];
     return {type:'select',generalId:best};
@@ -2845,7 +2887,7 @@ export function aiAction(st,seat){
       const taoCount=p.hand.filter(c=>canUseAs(st,seat,c,'tao')).length;
       let save=false;
       if(tgt===seat)save=true; // 自救优先
-      else if(P(st,tgt).role==='lord')save=p.role==='loyal'||(p.role==='spy'&&aliveSeats(st).length>2);
+      else if(tgt===lordSeat(st))save=p.role==='loyal'||(p.role==='spy'&&aliveSeats(st).length>2);
       else if(stance(tgt)<-5)save=true; // 救队友
       else if(stance(tgt)<=5&&taoCount>=2&&(p.role==='loyal'||p.role==='lord'))save=true; // 桃多才救中立
       if(tao&&save)return {type:'respond',cardId:tao.id};
@@ -2866,7 +2908,8 @@ export function aiAction(st,seat){
   if(wuzhong)return play(wuzhong);
   // 残血先吃桃（满血-1且桃多/手牌超限才吃，留桃救人）
   const taos=p.hand.filter(c=>c.type==='tao');
-  if(taos.length&&p.hp<p.maxHp&&(p.hp<=p.maxHp-2||taos.length>=2||p.hand.length>handLimit(st,seat)))
+  const reserveTao=aiBalance(st).even&&p.role==='loyal'&&P(st,lordSeat(st)).hp<=3;
+  if(taos.length&&p.hp<p.maxHp&&((p.hp<=p.maxHp-2&&!reserveTao)||p.hp===1||taos.length>=2||p.hand.length>handLimit(st,seat)))
     return play(taos[0]);
   // 治疗技能：青囊/结姻救残血队友或自己
   if(hasSkill(st,seat,'qingnang')&&!p.used.qingnang){
@@ -2926,7 +2969,7 @@ export function aiAction(st,seat){
     for(const t of st.players){
       if(!t.alive||t.seat===seat||t.hp>=t.maxHp)continue;
       const s=stance(t.seat);
-      v+=s<-5?(t.role==='lord'?16:10):s>5?-8:-2;
+      v+=s<-5?(t.seat===lord?16:10):s>5?-8:-2;
     }
     if(v>4||p.hp===1)return play(taoyuan);
   }
@@ -2934,7 +2977,7 @@ export function aiAction(st,seat){
   for(const t of ['lebusishu','bingliang']){
     const c=aiFindCard(st,seat,t);
     if(!c)continue;
-    const tgt=enemies.filter(e=>stance(e.seat)>=8&&!e.judge.some(j=>j.type===t)&&
+    const tgt=enemies.filter(e=>stance(e.seat)>=((aiBalance(st).even&&(p.role==='lord'||p.role==='loyal'))?5:8)&&!e.judge.some(j=>j.type===t)&&
       (t==='lebusishu'||distance(st,seat,e.seat)<=1||hasSkill(st,seat,'qicai'))&&
       !(hasSkill(st,e.seat,'weimu')&&isBlack(c)))
       .sort((x,y)=>aiTargetScore(st,seat,y,b)-aiTargetScore(st,seat,x,b))[0];
@@ -2995,7 +3038,7 @@ export function aiAction(st,seat){
   // 南蛮/万箭：净收益为正才放
   for(const t of ['nanman','wanjian']){
     const c=p.hand.find(x=>x.type===t);
-    if(c&&aiAoeValue(st,seat,t,b)>=(p.role==='rebel'&&P(st,lord).hp<=2?6:10))return play(c);
+    if(c&&aiAoeValue(st,seat,t,b)>=(p.role==='rebel'?(P(st,lord).hp<=2?6:aiBalance(st).even?13:10):(aiBalance(st).even?7:10)))return play(c);
   }
   // 杀：目标评分（残血/威胁/距离/防具克制），酒只用在能收割/打主公时
   const shaCands=p.hand.filter(c=>canUseAs(st,seat,c,'sha'));
@@ -3003,7 +3046,9 @@ export function aiAction(st,seat){
     let best=null;
     for(const t of inRange){
       if(hasSkill(st,t.seat,'kongcheng')&&!t.hand.length)continue; // 空城杀不了
-      if(p.role==='rebel'&&t.role!=='lord'&&stance(t.seat)<8&&t.hp>1&&shaCands.length<2)continue; // 反贼不乱打中立（怕误伤同伙），杀多时可试探
+      if(p.role==='rebel'&&t.seat!==lord&&stance(t.seat)<8&&t.hp>1&&shaCands.length<2)continue; // 反贼不乱打中立（怕误伤同伙），杀多时可试探
+      // 主公/忠臣无公开证据不乱杀中立者（很可能是忠臣/内奸，误伤帮反贼）；有打主公等行为才出手
+      if((p.role==='lord'||p.role==='loyal')&&stance(t.seat)<3&&aliveSeats(st).length>3&&(st.round||1)<=20)continue;
       for(const c of shaCands){
         const as=isShaType(c.type)?c.type:'sha';
         let v=aiTargetScore(st,seat,t,b)-cardValue(c)*0.3;
@@ -3021,9 +3066,13 @@ export function aiAction(st,seat){
         if(!best||v>best.v)best={t,c,as,v};
       }
     }
+    // 偶数局反贼收敛：主公手牌充足且自己只有一张杀时，有时留杀等队友先手，不无脑集火
+    if(best&&p.role==='rebel'&&best.t.seat===lord&&aiBalance(st).even&&best.t.hp>2&&
+       best.t.hand.length>=3&&shaCands.length<2&&
+       (((seat+1)*2654435761+(st.turnCount||0)*40503)>>>0)%2===0)best=null;
     if(best&&best.v>0){
       const jiu=p.hand.find(c=>c.type==='jiu');
-      if(jiu&&!st.jiuUsed&&(best.t.hp<=2||best.t.role==='lord'||
+      if(jiu&&!st.jiuUsed&&(best.t.hp<=2||best.t.seat===lord||
          (best.t.hp===3&&best.t.hand.length<=1)))return play(jiu);
       return play(best.c,best.as,best.t.seat);
     }

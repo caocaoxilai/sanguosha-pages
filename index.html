@@ -3,12 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>三国对决·联机版（阿来自制）</title>
+<title>三国对决·联机版（阿来自制）v1.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.17) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.18) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -285,7 +285,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-30.17) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-30.18) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -718,6 +718,44 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  .pile .pcard{width:30px;height:40px}
  .pile{font-size:9px;line-height:1.25}
 }
+
+/* ---------- v.18 UI：大手牌/选中上移/确认贴手牌/紧凑装备图标/倒计时环 ---------- */
+#bottombar{flex-basis:138px}
+#hand{padding-top:24px}
+#hand .pcard{width:76px;height:100px;margin-left:-18px}
+#hand .pcard.sel{transform:translateY(-26px) scale(1.16) rotate(0deg)!important;z-index:6;
+ box-shadow:0 14px 26px rgba(0,0,0,.65),0 0 0 3px #f5b041}
+#actiondock{bottom:4px}
+#piles{top:17%}
+#actions button{min-height:46px;padding:10px 20px;font-size:15px}
+.pl .chips{gap:2px;max-height:20px}
+.pl .chip{padding:0 2px;font-size:9px;border-radius:6px;line-height:1.25}
+.pl .chip svg{width:15px;height:11px}
+.pl.selfseat .genavatar{position:relative;overflow:visible}
+.cdring{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);pointer-events:none;z-index:5}
+.cdring circle{fill:none;stroke-width:3}
+.cdring-bg{stroke:rgba(255,255,255,.25)}
+.cdring-fg{stroke:#f5b041;stroke-dasharray:100.5;stroke-dashoffset:0;stroke-linecap:round;transition:stroke-dashoffset .45s linear}
+.cdring-num{position:absolute;top:-9px;right:-9px;z-index:6;min-width:20px;height:20px;border-radius:50%;
+ background:#c0392b;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;
+ border:2px solid #ffe9b8;pointer-events:none}
+@media (orientation:landscape) and (max-height:430px){
+ #bottombar{flex-basis:128px}#hand{padding-top:22px}
+ #hand .pcard{width:70px;height:92px}
+ #hand .pcard.sel{transform:translateY(-23px) scale(1.15) rotate(0deg)!important}
+ #actions button{min-height:42px;padding:8px 16px;font-size:14px}
+}
+@media (orientation:landscape) and (max-height:380px){
+ #bottombar{flex-basis:120px}#hand{padding-top:20px}
+ #hand .pcard{width:65px;height:86px}
+ #hand .pcard.sel{transform:translateY(-20px) scale(1.14) rotate(0deg)!important}
+}
+@media (orientation:landscape) and (max-height:320px){
+ #bottombar{flex-basis:104px}#hand{padding-top:16px}
+ #hand .pcard{width:56px;height:74px}
+ #hand .pcard.sel{transform:translateY(-16px) scale(1.13) rotate(0deg)!important}
+ #actions button{min-height:36px;padding:6px 12px;font-size:13px}
+}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -730,7 +768,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
   <button id="rotateFs" class="gold">⛶ 全屏横屏</button>
 </div>
 <div class="wrap">
-<h1>三国对决·联机版（阿来自制）</h1><div class="sub">5-8 人身份局 · 豪华版57将160牌 · AI 补位<br>房主开房后请保持页面打开，朋友输房间号加入</div>
+<h1>三国对决·联机版（阿来自制）v1.2</h1><div class="sub">5-8 人身份局 · 豪华版57将160牌 · AI 补位<br>房主开房后请保持页面打开，朋友输房间号加入</div>
 
 <div id="lobby">
   <div class="card">
@@ -849,10 +887,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-30.17';</script>
-<script src="js/mqtt.js?v=2026-12-30.17"></script>
-<script src="js/transport.js?v=2026-12-30.17"></script>
-<script src="js/lines.js?v=2026-12-30.17"></script>
+<script>window.SG_VERSION='2026-12-30.18';</script>
+<script src="js/mqtt.js?v=2026-12-30.18"></script>
+<script src="js/transport.js?v=2026-12-30.18"></script>
+<script src="js/lines.js?v=2026-12-30.18"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -1230,7 +1268,7 @@ function judgeCards(p){
 function chipHTML(c,kind){
   return '<span class="chip'+(kind?' '+kind:'')+'" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')
     +'" title="'+esc(cardName(c.type)+'：'+(CARD_DESC[c.type]||''))+'">'
-    +cardArtSVG(c.type)+esc(cardName(c.type))+'</span>';
+    +cardArtSVG(c.type)+'<span class="chipname">'+esc(cardName(c.type).slice(0,kind==='judge'?2:1))+'</span></span>';
 }
 
 // 武将原创剪影头像（按姓名确定性变体：官帽/盔缨/布巾，不仿官方立绘）
@@ -1324,7 +1362,9 @@ function seatHTML(p,g){
   if(p.seat===S.you){
     return '<div class="'+cls+'" data-seat="'+p.seat+'" data-lp="general:'+p.seat+'" title="'+esc(title)+'" style="border-color:'+kc+'">'
       +fxHTML+roleQ
-      +'<div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom,p.general)+'</div>'
+      +'<div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom,p.general)
+      +((g.pending&&g.pending.actor===p.seat&&pendingDeadlineAt)?'<svg class="cdring" viewBox="0 0 36 36"><circle class="cdring-bg" cx="18" cy="18" r="16"/><circle class="cdring-fg" data-cd-ring="'+pendingDeadlineAt+'" cx="18" cy="18" r="16"/></svg><span class="cdring-num" data-cd-at="'+pendingDeadlineAt+'"></span>':'')
+      +'</div>'
       +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')
       +(p.kingdom?' <span class="badge kingdom">'+esc(kingdomName(p.kingdom))+'</span>':'')+'</div>'
       +'<div class="nm">'+esc(p.name)+'（你）'+roleBadge+stateBadges+'</div></div>'
@@ -1597,7 +1637,12 @@ function cdHtml(at){return at?' <span data-cd-at="'+at+'" style="color:#e74c3c;f
 function tickCountdown(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-cd-at]'),function(el){
     var left=Math.ceil((+el.getAttribute('data-cd-at')-Date.now())/1000);
-    el.textContent=left>0?('⏱'+left+'秒'):'⏱已超时，等待系统处理';
+    el.textContent=el.classList.contains('cdring-num')?(left>0?left:'!'):(left>0?('⏱'+left+'秒'):'⏱已超时，等待系统处理');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cd-ring]'),function(el){
+    var ms=+el.getAttribute('data-cd-ring')-Date.now(),frac=Math.max(0,Math.min(1,ms/20000));
+    el.style.strokeDashoffset=(100.5*(1-frac)).toFixed(1);
+    el.style.stroke=frac<0.25?'#e74c3c':'#f5b041';
   });
 }
 setInterval(tickCountdown,500);
