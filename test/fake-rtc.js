@@ -11,6 +11,7 @@
     this.id = 'pc' + Math.random().toString(16).slice(2, 10);
     this.remoteId = null; this._dc = null; this.connectionState = 'new';
     this.onicecandidate = null; this.ondatachannel = null; this.onconnectionstatechange = null;
+    this.ontrack = null; this.oniceconnectionstatechange = null; this.iceConnectionState = 'new'; this.remoteDescription = null; this._tracks = [];
     pcs[this.id] = this;
     var self = this;
     this._poll = setInterval(function () {
@@ -19,12 +20,21 @@
       }).catch(function () {});
     }, 60);
   }
+  FakePC.prototype.addTrack = function (t, stream) { this._tracks.push(t); return {}; };
+  FakePC.prototype.addTransceiver = function () { return {}; };
+  FakePC.prototype.restartIce = function () {};
   FakePC.prototype.createDataChannel = function () { this._dc = new DC(this); return this._dc; };
   FakePC.prototype.createOffer = function () { return Promise.resolve({ type: 'offer', sdp: this.id }); };
   FakePC.prototype.createAnswer = function () { return Promise.resolve({ type: 'answer', sdp: this.id }); };
   FakePC.prototype.setLocalDescription = function (d) { this.localDescription = d; return Promise.resolve(); };
   FakePC.prototype.setRemoteDescription = function (d) {
-    this.remoteId = d.sdp; this.connectionState = 'connected';
+    this.remoteId = d.sdp; this.connectionState = 'connected'; this.remoteDescription = d;
+    this.iceConnectionState = 'connected';
+    if (this.oniceconnectionstatechange) this.oniceconnectionstatechange();
+    var self2 = this;
+    setTimeout(function () { // 模拟远端音轨到达
+      if (self2.ontrack) self2.ontrack({ streams: [new MediaStream()], track: { kind: 'audio' } });
+    }, 40);
     if (d.type === 'offer') { // 客人侧
       this._dc = new DC(this);
       if (this.ondatachannel) this.ondatachannel({ channel: this._dc });

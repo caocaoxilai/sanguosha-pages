@@ -7,7 +7,7 @@
 // ICE 候选队列缓存；DataChannel 超时自动换 attempt 重连（同 cid 同座）。
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.2';
+  var VERSION = '2026-12-29.3';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
