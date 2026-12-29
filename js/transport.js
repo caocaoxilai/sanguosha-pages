@@ -8,7 +8,7 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.4';
+  var VERSION = '2026-12-29.5';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
@@ -23,7 +23,7 @@
   var TICK_MS = 1500;           // 信令重发周期
   var JOIN_DEADLINE_MS = 40000; // 首次加入总超时
   var RELAY_AFTER_MS = global.__SG_RELAY_MS || 7000; // 直连未通切中继
-  var PRESENCE_WAIT_MS = 2500;  // 并行探测 presence 总等待
+  var PRESENCE_WAIT_MS = global.__SG_PRESENCE_MS || 15000; // 找房等待：移动网络 broker 连接慢，不能短
   var CHUNK = 4000;             // 中继分片字符数
 
   function rand(n) {
@@ -61,7 +61,7 @@
   function parsePresence(p) {
     if (p === '1') return { online: true, broker: null };
     if (!p || p === '0') return { online: false, broker: null };
-    try { var o = JSON.parse(p); return { online: !!o.online, broker: o.broker || null }; }
+    try { var o = JSON.parse(p); return { online: !!o.online, broker: o.broker || null, v: o.v || null }; }
     catch (e) { return { online: false, broker: null }; }
   }
 
@@ -119,9 +119,13 @@
     VERSION: VERSION,
     role: null, code: null, mqtt: null, broker: null, room: null,
     onMessage: null, onClose: null, onStatus: null, onOpen: null, onToken: null,
-    _sendQueue: [], _dc: null, _peers: {}, _cidSeat: {}, _guest: null, _local: null, _hostTimer: null,
+    _sendQueue: [], _mqtts: [], _dc: null, _peers: {}, _cidSeat: {}, _guest: null, _local: null, _hostTimer: null,
 
     status: function (s) { if (this.onStatus) this.onStatus(s); },
+    publishAll: function (topic, payload, retain) {
+      var list = this._mqtts.length ? this._mqtts : (this.mqtt ? [{ mqtt: this.mqtt }] : []);
+      list.forEach(function (r) { try { r.mqtt.publish(topic, payload, retain); } catch (e) {} });
+    },
     deliver: function (text) {
       if (this._guest) this._guest.gotMsg = true;
       if (this.onMessage) this.onMessage(text);
@@ -131,21 +135,31 @@
     hostCreate: function (name, size) {
       var self = this;
       if (self.role === 'host' && self.room) return Promise.resolve({ code: self.code, token: self._local._token });
-      return import('./room.js').then(function (mod) {
+      return import('./room.js?v=' + VERSION).then(function (mod) {
         self.role = 'host';
         self.code = String(Math.floor(100000 + Math.random() * 900000));
-        self._peers = {}; self._cidSeat = {};
+        self._peers = {}; self._cidSeat = {}; self._mqtts = [];
         var presence = 'sgs1/' + self.code + '/presence';
-        return connectAny({ clientId: 'sgh' + rand(6), willTopic: presence, willPayload: '0' }).then(function (r) {
-          var mqtt = r.mqtt;
+        // 房主挂上所有 broker：客人连上任意一个都能找到房
+        var attempts = BROKERS.map(function (url) {
+          return connectBroker(url, { clientId: 'sgh' + rand(6), willTopic: presence, willPayload: '0' })
+            .then(function (r) { return r; }).catch(function () { return null; });
+        });
+        return Promise.all(attempts).then(function (rs) {
+          var conns = rs.filter(Boolean);
+          if (!conns.length) { self.role = null; throw new Error('信令服务器连不上，检查网络后重试'); }
           return new Promise(function (resolve) {
             var collided = false;
-            mqtt.subscribe(presence, function (p) { if (parsePresence(p).online) collided = true; });
+            conns.forEach(function (r) {
+              r.mqtt.subscribe(presence, function (pl) { if (parsePresence(pl).online) collided = true; });
+            });
             setTimeout(function () { resolve(collided); }, 700);
           }).then(function (collided) {
-            if (collided) { mqtt.close(); self.role = null; return self.hostCreate(name, size); }
-            self.mqtt = mqtt; self.broker = r.broker;
-            mqtt.publish(presence, JSON.stringify({ online: true, broker: r.broker, v: VERSION }), true);
+            if (collided) {
+              conns.forEach(function (r) { try { r.mqtt.close(); } catch (e) {} });
+              self.role = null; return self.hostCreate(name, size);
+            }
+            self._mqtts = conns; self.mqtt = conns[0].mqtt; self.broker = conns[0].broker;
             self.room = new mod.Room(self.code, size, name);
             var local = {
               _token: self.room.state.seats[0].token,
@@ -154,31 +168,42 @@
             };
             self._local = local;
             self.room.attach(local, 0);
-            mqtt.subscribe('sgs1/' + self.code + '/h', function (payload) { self._hostSignal(payload); });
-            mqtt.onclose = function () { self._hostReconnect(); };
+            conns.forEach(function (r) { self._hostWire(r); });
+            self._hostPresence();
             if (self._hostTimer) clearInterval(self._hostTimer);
+            var beat = 0;
             self._hostTimer = setInterval(function () {
-              Object.values(self._peers).forEach(function (p) { p.relayOut.tick(); });
+              Object.values(self._peers).forEach(function (pp) { pp.relayOut.tick(); });
+              if (++beat % 6 === 0) self._hostPresence(); // presence 心跳续期
             }, TICK_MS);
             return { code: self.code, token: local._token };
           });
         });
       });
     },
-    _hostReconnect: function () {
+    _hostPresence: function () {
+      this.publishAll('sgs1/' + this.code + '/presence',
+        JSON.stringify({ online: true, broker: this.broker, v: VERSION }), true);
+    },
+    _hostWire: function (r) {
+      var self = this;
+      r.mqtt.subscribe('sgs1/' + self.code + '/h', function (payload) { self._hostSignal(payload); });
+      r.mqtt.onclose = function () { self._hostReconnect(r.broker); };
+    },
+    _hostReconnect: function (url) {
       var self = this;
       if (self.role !== 'host' || !self.room) return;
-      self.status('信令连接断开，正在重连…');
+      self._mqtts = self._mqtts.filter(function (r) { return r.broker !== url; });
       var presence = 'sgs1/' + self.code + '/presence';
-      connectBroker(self.broker, { clientId: 'sgh' + rand(6), willTopic: presence, willPayload: '0' })
+      connectBroker(url, { clientId: 'sgh' + rand(6), willTopic: presence, willPayload: '0' })
         .then(function (r) {
-          self.mqtt = r.mqtt;
-          r.mqtt.publish(presence, JSON.stringify({ online: true, broker: r.broker, v: VERSION }), true);
-          r.mqtt.subscribe('sgs1/' + self.code + '/h', function (payload) { self._hostSignal(payload); });
-          r.mqtt.onclose = function () { self._hostReconnect(); };
-          self.status('信令已重连');
+          if (self.role !== 'host') { try { r.mqtt.close(); } catch (e) {} return; }
+          self._mqtts.push(r);
+          if (!self.mqtt) self.mqtt = r.mqtt;
+          self._hostWire(r);
+          self._hostPresence();
         })
-        .catch(function () { setTimeout(function () { self._hostReconnect(); }, 3000); });
+        .catch(function () { setTimeout(function () { self._hostReconnect(url); }, 5000); });
     },
     // 按 cid/token 去重确认座位；无座则新占。返回 {seat,token} 或 {error}
     _ensureSeat: function (m) {
@@ -248,8 +273,11 @@
       try { m = JSON.parse(payload); } catch (e) { return; }
       if (!m.cid) return;
       var replyTopic = 'sgs1/' + self.code + '/g/' + m.cid;
-      function reply(obj) { obj.cid = m.cid; if (self.mqtt) self.mqtt.publish(replyTopic, JSON.stringify(obj)); }
+      function reply(obj) { obj.cid = m.cid; obj.v = VERSION; self.publishAll(replyTopic, JSON.stringify(obj)); }
 
+      if ((m.t === 'join' || m.t === 'relay-on') && m.v !== VERSION) {
+        reply({ t: 'error', error: '版本不一致：请房主和朋友都刷新页面到最新版再加入', att: m.att }); return;
+      }
       if (m.t === 'join') {
         var s = self._ensureSeat(m);
         if (s.error) { reply({ t: 'error', error: s.error, att: m.att }); return; }
@@ -302,7 +330,7 @@
       if (self._guest && !self._guest.dead && self.code === code && self.role === 'guest') {
         return Promise.resolve({ code: code });
       }
-      self.role = 'guest'; self.code = code; self._dc = null;
+      self.role = 'guest'; self.code = code; self._dc = null; self.mqtt = null; self._mqtts = [];
       var cid = persistentCid();
       var savedToken = token || store('sg_token_' + code) || null;
       var g = self._guest = {
@@ -315,11 +343,11 @@
       };
       g.relayOut = makeRelayOut(function (obj) {
         obj.cid = cid;
-        if (self.mqtt) self.mqtt.publish('sgs1/' + code + '/h', JSON.stringify(obj));
+        self.publishAll('sgs1/' + code + '/h', JSON.stringify(obj));
       });
       g.relayIn = makeRelayIn(
         function (id) {
-          if (self.mqtt) self.mqtt.publish('sgs1/' + code + '/h',
+          self.publishAll('sgs1/' + code + '/h',
             JSON.stringify({ t: 'relay-ack-msg', cid: cid, att: g.att, id: id }));
         },
         function (text) { self.deliver(text); }
@@ -339,74 +367,80 @@
       });
     },
 
-    // 并行探测所有 broker 的 presence：谁先报房主在线就用谁
+    // 客人同时挂所有 broker 找房：任一 presence 在线或房主回应即锁定
     _guestConnectBroker: function () {
       var self = this, g = self._guest, code = self.code;
+      self._mqtts = [];
       return new Promise(function (resolve, reject) {
-        var settled = false, sawOffline = false, pending = BROKERS.length, conns = [];
+        var settled = false, sawOffline = false, connected = 0, failed = 0;
+        g._found = function () {
+          if (settled) return; settled = true; clearTimeout(timer); resolve();
+        };
         var timer = setTimeout(finish, PRESENCE_WAIT_MS);
         function finish() {
           if (settled) return;
           settled = true;
-          conns.forEach(function (r) { try { r.mqtt.close(); } catch (e) {} });
-          var err = new Error(sawOffline ? '房主已离线，对局结束' : '找不到这个房间：房主可能不在线，或房间号不对');
-          err.roomNotFound = true;
+          var msg = !connected ? '连不上信令服务器：检查网络后重试'
+            : sawOffline ? '房主已离线，对局结束'
+            : '没有这个房间：确认房间号没输错、房主页面开着，再重试';
+          var err = new Error(msg); err.roomNotFound = !!connected && !sawOffline;
           reject(err);
         }
         BROKERS.forEach(function (url) {
           connectBroker(url, { clientId: 'sg' + g.cid + rand(3) }).then(function (r) {
-            if (settled) { try { r.mqtt.close(); } catch (e) {} return; }
-            conns.push(r);
-            r.mqtt.subscribe('sgs1/' + code + '/presence', function (p) {
-              if (settled) return;
-              var pres = parsePresence(p);
-              if (pres.online) {
-                settled = true; clearTimeout(timer);
-                conns.forEach(function (o) { if (o !== r) { try { o.mqtt.close(); } catch (e) {} } });
-                if (pres.broker && pres.broker !== r.broker) {
-                  try { r.mqtt.close(); } catch (e) {}
-                  connectBroker(pres.broker, { clientId: 'sg' + g.cid + rand(3) })
-                    .then(function (r2) { self._guestUseBroker(r2); resolve(); })
-                    .catch(reject);
-                } else {
-                  self._guestUseBroker(r); resolve();
-                }
-              } else if (p === '0') {
-                sawOffline = true;
-              }
-            });
+            if (g.dead) { try { r.mqtt.close(); } catch (e) {} return; }
+            connected++;
+            self._mqtts.push(r);
+            if (!self.mqtt) { self.mqtt = r.mqtt; self.broker = r.broker; }
+            self._guestWire(r);
+            self._guestAnnounce(); // 连上一个就先发 join，不等其他 broker
           }).catch(function () {
-            if (--pending === 0) finish();
+            if (++failed === BROKERS.length) finish();
           });
         });
       });
     },
-    _guestUseBroker: function (r) {
+    _guestWire: function (r) {
       var self = this, g = self._guest, code = self.code;
-      self.mqtt = r.mqtt; self.broker = r.broker;
       r.mqtt.subscribe('sgs1/' + code + '/g/' + g.cid, function (payload) { self._guestSignal(payload); });
-      r.mqtt.subscribe('sgs1/' + code + '/presence', function (p) {
-        if (p === '0') self._guestHostGone();
+      r.mqtt.subscribe('sgs1/' + code + '/presence', function (pl) {
+        var pres = parsePresence(pl);
+        if (pres.online) {
+          if (pres.v && pres.v !== VERSION) {
+            if (!g.dead) { g.dead = true; clearInterval(g.timer);
+              if (self.onClose) self.onClose('版本不一致：请房主和朋友都刷新页面到最新版再加入'); }
+            return;
+          }
+          self.broker = r.broker;
+          if (g._found) g._found();
+        }
       });
       r.mqtt.onclose = function () {
-        if (g.dead) return;
-        if (!g.relayMode && self._dc && self._dc.readyState === 'open') return; // 直连中信令断不影响对局
-        self.status('信令连接断开，正在重连…');
-        self._guestConnectBroker().then(function () { self._guestAnnounce(); }).catch(function () {});
+        self._mqtts = self._mqtts.filter(function (o) { return o !== r; });
+        if (g.dead || self.role !== 'guest') return;
+        setTimeout(function () {
+          if (g.dead || self.role !== 'guest') return;
+          connectBroker(r.broker, { clientId: 'sg' + g.cid + rand(3) }).then(function (r2) {
+            self._mqtts.push(r2);
+            if (!self.mqtt) self.mqtt = r2.mqtt;
+            self._guestWire(r2);
+            self._guestAnnounce();
+          }).catch(function () {});
+        }, 3000);
       };
     },
     _guestAnnounce: function () {
       var g = this._guest;
-      if (!g || g.dead || !this.mqtt) return;
-      this.mqtt.publish('sgs1/' + this.code + '/h',
-        JSON.stringify({ t: 'join', cid: g.cid, name: g.name, token: g.token, att: g.att }));
+      if (!g || g.dead) return;
+      this.publishAll('sgs1/' + this.code + '/h',
+        JSON.stringify({ t: 'join', cid: g.cid, name: g.name, token: g.token, att: g.att, v: VERSION }));
       if (g.relayMode) {
-        this.mqtt.publish('sgs1/' + this.code + '/h',
-          JSON.stringify({ t: 'relay-on', cid: g.cid, name: g.name, token: g.token, att: g.att }));
+        this.publishAll('sgs1/' + this.code + '/h',
+          JSON.stringify({ t: 'relay-on', cid: g.cid, name: g.name, token: g.token, att: g.att, v: VERSION }));
       }
       if (g.pc && g.pc.localDescription && g.pc.localDescription.type === 'answer' &&
           !(this._dc && this._dc.readyState === 'open')) {
-        this.mqtt.publish('sgs1/' + this.code + '/h',
+        this.publishAll('sgs1/' + this.code + '/h',
           JSON.stringify({ t: 'answer', cid: g.cid, sdp: g.pc.localDescription, att: g.att }));
       }
     },
@@ -465,6 +499,7 @@
       }
       if (m.t === 'relay-ack') {
         if (m.att !== g.att) return;
+        if (g._found) g._found();
         g.relayAck = true;
         if (m.token) {
           g.token = m.token;
@@ -475,6 +510,7 @@
       }
       if (m.t === 'offer') {
         if (m.att !== undefined && m.att !== g.att) return;
+        if (g._found) g._found();
         if (g.pc) return;
         g.offerAt = Date.now();
         g.token = m.token;
@@ -482,7 +518,7 @@
         if (self.onToken) self.onToken(m.token);
         var pc = g.pc = new RTCPeerConnection(pcConfig());
         pc.onicecandidate = function (ev) {
-          if (ev.candidate && self.mqtt) self.mqtt.publish('sgs1/' + self.code + '/h',
+          if (ev.candidate) self.publishAll('sgs1/' + self.code + '/h',
             JSON.stringify({ t: 'ice', cid: g.cid, cand: ev.candidate, att: g.att }));
         };
         pc.ondatachannel = function (ev) {
@@ -507,7 +543,7 @@
           return pc.createAnswer();
         }).then(function (ans) { return pc.setLocalDescription(ans); })
           .then(function () {
-            if (self.mqtt) self.mqtt.publish('sgs1/' + self.code + '/h',
+            self.publishAll('sgs1/' + self.code + '/h',
               JSON.stringify({ t: 'answer', cid: g.cid, sdp: pc.localDescription, att: g.att }));
           }).catch(function () { self._guestRelayOn(); });
       } else if (m.t === 'ice') {
@@ -552,8 +588,9 @@
     },
     leave: function () {
       try {
-        if (this.role === 'host' && this.mqtt) this.mqtt.publish('sgs1/' + this.code + '/presence', '0', true);
+        if (this.role === 'host') this.publishAll('sgs1/' + this.code + '/presence', '0', true);
       } catch (e) {}
+      this._mqtts.forEach(function (r) { try { r.mqtt.close(); } catch (e) {} });
       try { if (this.mqtt) this.mqtt.close(); } catch (e) {}
       try { if (this._guest && this._guest.pc) this._guest.pc.close(); } catch (e) {}
       if (this._guest) { this._guest.dead = true; clearInterval(this._guest.timer); }
