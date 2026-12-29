@@ -1,0 +1,1801 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>三国对决 · 联机版</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#1a1512;color:#f0e6d8;overflow-x:hidden}
+.wrap{max-width:520px;margin:0 auto;padding:10px}
+body.ingame .wrap{max-width:none;padding:0;height:100dvh}
+body.ingame h1,body.ingame .sub{display:none}
+h1{font-size:22px;text-align:center;margin:14px 0 4px;color:#e8c87a}
+.sub{text-align:center;color:#b8a888;font-size:12px;margin-bottom:16px}
+.card{background:#2a211a;border:1px solid #4a3a28;border-radius:12px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid #5a4832;background:#1a1512;color:#f0e6d8;font-size:16px;margin:6px 0}
+button{padding:11px 16px;border:0;border-radius:9px;background:#b03a2e;color:#fff;font-size:15px;cursor:pointer}
+button.sec{background:#4a3a28}button.gold{background:#c9973f;color:#1a1512}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px}.row>*{flex:1}
+/* 开房人数：5人间/6人间/7人间/8人间 四个选项按钮 */
+.sizebtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
+.sizebtn{padding:13px 0;font-size:16px;font-weight:700;background:#1a1512;color:#cbbfa5;border:2px solid #5a4832;border-radius:10px}
+.sizebtn.sel{background:#b03a2e;color:#fff;border-color:#e8c87a;box-shadow:0 0 0 2px rgba(232,200,122,.45),0 4px 14px rgba(176,58,46,.45)}
+#roomtitle{text-align:center;font-size:17px;font-weight:800;color:#e8c87a;margin-bottom:2px}
+#shareinfo{text-align:center;color:#cbbfa5;font-size:13px;line-height:1.6;margin-top:4px}
+.hidden{display:none!important}
+.code{font-size:30px;letter-spacing:6px;text-align:center;color:#e8c87a;font-weight:800}
+.badge{display:inline-block;background:#4a3a28;border-radius:4px;padding:0 4px;margin-right:3px;font-size:10px;color:#d8c8a8;white-space:nowrap}
+.badge.lord{background:#c9973f;color:#1a1512}
+.badge.chain{background:#7d3c98;color:#fff}.badge.judge{background:#b7950b;color:#1a1512}
+.badge.mark{background:#1a5276;color:#d6eaf8}.badge.kingdom{background:#5d4037;color:#f0e6d8}
+.badge.tgt{background:#e74c3c;color:#fff;font-weight:700}
+.badge.von{background:#7fb069;color:#1a1512}.badge.vfail{background:#b03a2e;color:#fff}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#b03a2e;color:#fff;padding:9px 16px;border-radius:9px;display:none;z-index:200;font-size:14px;max-width:92vw;text-align:center}
+/* ---------- 纸质卡面（原创 CSS/SVG，无外部图片） ---------- */
+.paper{background:
+ radial-gradient(ellipse 90px 50px at 18% 12%,rgba(166,112,52,.20),rgba(166,112,52,0) 70%),
+ radial-gradient(ellipse 110px 60px at 85% 90%,rgba(146,96,44,.22),rgba(146,96,44,0) 70%),
+ radial-gradient(ellipse 60px 40px at 70% 20%,rgba(190,150,80,.16),rgba(190,150,80,0) 70%),
+ repeating-linear-gradient(0deg,rgba(120,90,50,.045) 0 1px,rgba(120,90,50,0) 1px 3px),
+ repeating-linear-gradient(90deg,rgba(120,90,50,.035) 0 1px,rgba(120,90,50,0) 1px 4px),
+ linear-gradient(160deg,#f8eecb 0%,#efdcab 52%,#e3cb92 100%);
+ color:#2b2118;border:2.5px solid #1f1811;border-radius:9px;
+ box-shadow:inset 0 0 0 2px rgba(255,250,230,.55),inset 0 0 14px rgba(140,100,50,.35),0 2px 6px rgba(0,0,0,.55)}
+.pcard{position:relative;flex:0 0 auto;width:68px;height:90px;padding:3px;display:flex;flex-direction:column;cursor:pointer;transition:transform .13s ease,box-shadow .13s ease;user-select:none;-webkit-user-select:none}
+.pcard:before{content:"";position:absolute;inset:3px;border:1px solid rgba(96,68,34,.55);border-radius:6px;pointer-events:none}
+.pcard.sel{transform:translateY(-10px) scale(1.08);border-color:#b03a2e;box-shadow:0 0 0 2px #e8c87a,0 8px 16px rgba(0,0,0,.6);z-index:3}
+.pcard.pool{width:70px;height:92px}
+.pcard.mini{width:54px;height:72px;cursor:default}
+.pchead{display:flex;align-items:flex-start;gap:2px;position:relative;z-index:1}
+.corner{position:absolute;left:0;top:0;z-index:2;text-align:center;line-height:1.02;font-weight:800;font-size:11px;color:#1c1c1c;background:rgba(248,238,203,.92);border-radius:3px;padding:0 1px}
+.corner .suit{display:block;font-size:12px}
+.pcard.red .corner{color:#b03a2e}
+.banner{flex:1;padding-left:13px;text-align:center;color:#fdf6e0;font-weight:800;font-size:13px;letter-spacing:1px;padding:2px 1px;border-radius:3px;border:1px solid rgba(31,24,17,.65);text-shadow:0 1px 1px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden}
+.banner.long{font-size:10px;letter-spacing:0;padding-left:11px}
+.cat-basic .banner{background:linear-gradient(180deg,#a83a2c,#7e281c)}
+.cat-trick .banner{background:linear-gradient(180deg,#2e6b6b,#1d4a4a)}
+.cat-equip .banner{background:linear-gradient(180deg,#8a6420,#644812)}
+.pcart{height:36px;margin:2px 5px 0;position:relative;z-index:1}
+.pcart svg{width:100%;height:100%;display:block}
+.pcdesc{margin:auto 4px 3px;padding-top:2px;border-top:1px dashed rgba(96,68,34,.6);font-size:8px;line-height:1.3;color:#4a3826;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;position:relative;z-index:1}
+.pcard.mini .pcdesc{display:none}
+.pcard.mini .pcart{height:34px}
+.pcard.mini .banner{font-size:10px}
+.pcard.mini .banner.long{font-size:8.5px}
+.pcard.mini .corner{font-size:9px}.pcard.mini .corner .suit{font-size:10px}
+/* ---------- 武将牌 ---------- */
+.gencard{flex:0 0 182px;padding:7px;cursor:pointer;display:flex;flex-direction:column;min-height:0;transition:transform .13s ease;user-select:none;-webkit-user-select:none}
+.gencard.sel{transform:translateY(-4px);box-shadow:0 0 0 3px #b03a2e,0 10px 18px rgba(0,0,0,.6)}
+.genbanner{text-align:center;color:#fdf6e0;font-weight:800;font-size:18px;letter-spacing:4px;padding:3px 2px;border-radius:5px;border:1px solid rgba(31,24,17,.65);text-shadow:0 1px 1px rgba(0,0,0,.45)}
+.genbanner .badge{letter-spacing:0;vertical-align:2px}
+.genart{height:72px;margin:5px 8px 0}
+.genart svg{width:100%;height:100%;display:block}
+.gencard .hp{text-align:center;color:#b03a2e;font-size:13px;letter-spacing:1px;margin:2px 0}
+.genskills{flex:1;min-height:0;overflow-y:auto;font-size:11.5px;line-height:1.5;border-top:1px dashed rgba(96,68,34,.6);padding-top:4px}
+.genskill{margin-bottom:4px}
+/* ---------- 横屏围桌布局 ---------- */
+#game:not(.hidden){display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:#14100d}
+#topbar{flex:0 0 38px;display:flex;align-items:center;gap:6px;padding:4px 8px;background:linear-gradient(180deg,#33261a,#241b14);border-bottom:1px solid #c9973f66;z-index:30}
+#banner{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:#f0e6d8}
+.topbtn{flex:0 0 auto;padding:6px 9px;font-size:13px;border-radius:8px;background:#4a3a28}
+#table{flex:1;min-height:0;position:relative;overflow:hidden;background:
+ radial-gradient(ellipse 72% 88% at 50% 52%,#47603f 0%,#33482e 55%,#22301f 82%,#182416 100%),
+ repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 2px,rgba(0,0,0,0) 2px 90px)}
+#table:before{content:"";position:absolute;inset:6px;border:2px solid rgba(201,151,63,.35);border-radius:46%/38%;pointer-events:none}
+#players{position:absolute;inset:0}
+.pl{position:absolute;width:112px;height:68px;transform:translate(-50%,-50%);padding:3px 5px;font-size:11px;cursor:pointer;overflow:hidden;z-index:2}
+.pl.turn{box-shadow:0 0 0 3px #ffd94d,0 0 22px #ffd94dcc;z-index:7;
+ transform:translate(-50%,-50%) scale(1.09);animation:turnPulse 1.1s ease-in-out infinite alternate}
+.pl.selfseat.turn{transform:translate(-50%,-50%) scale(1.04)}
+@keyframes turnPulse{from{box-shadow:0 0 0 3px #ffd94d,0 0 12px #ffd94d88}
+ to{box-shadow:0 0 0 4px #ffe98a,0 0 30px #ffd94dee}}
+.pl.actor{box-shadow:0 0 0 3px #ff4b3e,0 0 24px #ff4b3ecc;z-index:8;
+ transform:translate(-50%,-50%) scale(1.1);animation:actorPulse .55s ease-in-out infinite alternate}
+.pl.selfseat.actor{transform:translate(-50%,-50%) scale(1.05)}
+/* 非当前操作者座位相对变暗，突出轮到谁 */
+#players.spotlight .pl:not(.turn):not(.actor){filter:brightness(.68) saturate(.8)}
+#players.spotlight .pl.dead{filter:grayscale(.8) brightness(.6)}
+.badge.turnbadge{background:#ffd94d;color:#4a3200;font-weight:800}
+.badge.actbadge{background:#ff4b3e;color:#fff;font-weight:800}
+/* 整屏边缘光晕：轮到自己金色、自己响应红色呼吸 */
+#edgeglow{position:fixed;inset:0;z-index:55;pointer-events:none;opacity:0;transition:opacity .25s}
+#edgeglow.myturn{opacity:1;box-shadow:inset 0 0 0 4px #ffd94d,inset 0 0 42px #ffd94daa}
+#edgeglow.myrespond{opacity:1;animation:edgeRespond .7s ease-in-out infinite alternate}
+@keyframes edgeRespond{from{box-shadow:inset 0 0 0 4px #ff4b3e,inset 0 0 26px #ff4b3e88}
+ to{box-shadow:inset 0 0 0 6px #ff6b5e,inset 0 0 58px #ff4b3ecc}}
+/* 桌面顶部回合横幅（带指向座位的箭头） */
+#turnbanner{pointer-events:none;align-self:flex-start;
+ display:flex;align-items:center;gap:6px;padding:3px 13px;border-radius:999px;font-size:14.5px;font-weight:800;
+ color:#fff8e6;background:rgba(58,42,10,.92);border:2px solid #ffd94d;box-shadow:0 4px 16px rgba(0,0,0,.55);
+ white-space:nowrap;max-width:92%}
+#turnbanner.respond{background:rgba(74,14,10,.94);border-color:#ff4b3e}
+#turnbanner .tarrow{display:inline-block;font-size:17px;color:#ffd94d;transition:transform .3s}
+#turnbanner.respond .tarrow{color:#ff8a7a}
+#turnbanner.hidden{display:none}
+@keyframes actorPulse{from{filter:brightness(1)}to{filter:brightness(1.14)}}
+.pl.dead{opacity:.5;filter:grayscale(.8)}
+.pl.targetsel{transform:translate(-50%,-56%) scale(1.07);box-shadow:0 0 0 3px #e74c3c,0 8px 16px rgba(0,0,0,.6);z-index:6}
+.pl.speaking{box-shadow:0 0 0 2px #7fb069,0 0 12px #7fb069bb}
+.seathead{display:flex;align-items:center;gap:5px}
+.genavatar{flex:0 0 28px;width:28px;height:28px;border-radius:6px;overflow:hidden;border:1px solid rgba(31,24,17,.6);background:#e9d9ae}
+.genavatar svg{width:100%;height:100%;display:block}
+.seatmain{flex:1;min-width:0}
+.genname2{font-weight:800;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm{font-size:10px;color:#5a4832;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hpbox{flex:0 0 auto;text-align:right;color:#b03a2e;font-size:11px;font-weight:700;line-height:1.2}
+.hpbox .hpn{color:#5a4832;font-size:9px;font-weight:400}
+.seatmeta{display:flex;align-items:center;gap:3px;font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden}
+.seatmeta .skills{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#4a3826}
+.chips{display:flex;gap:3px;margin-top:1px;white-space:nowrap;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:2px;background:rgba(255,250,230,.65);border:1px solid rgba(96,68,34,.65);border-radius:4px;padding:0 3px;font-size:9.5px;line-height:1.4;color:#2b2118}
+.chip svg{width:14px;height:10px;display:block}
+.chip.judge{background:#f3d27a}
+.chip.mark{background:#cfe0ef}
+.pl.selfseat{width:348px;height:48px;left:50%;top:calc(100% - 26px);display:flex;align-items:center;gap:7px;padding:4px 9px;z-index:4}
+.pl.selfseat .seatmain{flex:0 0 122px}.pl.selfseat .chips{flex:1;min-width:0;margin-top:0;overflow-x:auto;scrollbar-width:none}
+.pl.selfseat .chips::-webkit-scrollbar{display:none}
+#center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(600px,60vw);text-align:center;z-index:5;pointer-events:none}
+/* 中央出牌区：当前结算大卡 + 最近出牌小卡序列 + 说明行 */
+#stage{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;pointer-events:auto;width:fit-content;margin:0 auto;max-width:100%}
+#stagecards{display:flex;align-items:flex-end;justify-content:center;gap:9px;min-height:92px}
+#stagerecent{display:flex;flex-wrap:wrap;align-content:center;gap:4px;width:84px;justify-content:flex-end}
+#stagemain{display:flex;gap:6px;align-items:flex-end}
+.pcard.stage{width:70px;height:92px;box-shadow:0 10px 22px rgba(0,0,0,.55),0 0 0 2px rgba(232,200,122,.75)}
+.pcard.stage .banner{font-size:15px;letter-spacing:2px}
+.pcard.stage .pcart{height:34px}
+.pcard.stage .corner{font-size:13px}
+.pcard.recent{width:40px;height:54px;opacity:.88;box-shadow:0 5px 12px rgba(0,0,0,.5)}
+.pcard.recent .banner{font-size:10px;letter-spacing:0;padding-left:10px}
+.pcard.recent .pcart{height:24px}
+.pcard.recent .pcdesc{display:none}
+.pcard.recent .corner{font-size:9px}
+.pcard.back{background:repeating-linear-gradient(45deg,#7a2e22 0 8px,#8f3a2a 8px 16px),#7a2e22;border-color:#2b2118;display:flex;align-items:center;justify-content:center}
+.pcard.back .backemblem{width:46%;aspect-ratio:1;border:2px solid #e8c87a;border-radius:50%;color:#e8c87a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:rgba(20,16,13,.35)}
+.pcard.recent.back .backemblem{font-size:10px}
+/* 飞入：从出牌者头像实际位置沿弧线移动+放大到中央（--dx/--dy 为坐标差） */
+@keyframes stageFlyIn{from{transform:translate(var(--dx,0px),var(--dy,26px)) scale(.45) rotate(var(--rot,-4deg));opacity:.25}
+ 55%{transform:translate(calc(var(--dx,0px)*.32),calc(var(--dy,26px)*.32 - 16px)) scale(.86) rotate(0deg);opacity:1}
+ to{transform:translate(0,0) scale(1) rotate(0deg);opacity:1}}
+#stagemain.flyin{animation:stageFlyIn .48s cubic-bezier(.2,.9,.3,1.1);will-change:transform,opacity}
+.pl.tgtflash{box-shadow:0 0 0 3px #e8c87a,0 0 20px #e8c87acc!important}
+#stagecapwrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:178px;text-align:left}
+#stagecap{display:inline-block;max-width:100%;background:rgba(20,16,13,.9);border:1px solid #c9973f;color:#f6ead2;
+ border-radius:12px;padding:4px 11px;font-size:13px;font-weight:700;line-height:1.35}
+#stagesettle{font-size:11.5px;color:#e8dcc0;text-shadow:0 1px 3px #000;line-height:1.4}
+#stageempty{color:rgba(240,230,216,.55);font-size:12.5px;text-shadow:0 1px 3px #000;padding:34px 0}
+/* 伤害/回血飘字与座位闪烁 */
+.pl .fxfloat{position:absolute;right:6px;top:-14px;z-index:9;font-size:21px;font-weight:900;pointer-events:none;
+ text-shadow:0 2px 4px rgba(0,0,0,.75);animation:fxFloat 1.6s ease-out forwards}
+.pl .fxfloat.dmg{color:#ff5a4e}.pl .fxfloat.heal{color:#7fe08a}
+@keyframes fxFloat{0%{transform:translateY(8px) scale(.8);opacity:0}18%{opacity:1;transform:translateY(0) scale(1.15)}
+ 100%{transform:translateY(-26px) scale(1);opacity:0}}
+.pl.hurtflash{box-shadow:0 0 0 3px #e74c3c,0 0 18px #e74c3ccc!important}
+.pl.healflash{box-shadow:0 0 0 3px #58b368,0 0 18px #58b368cc!important}
+#modebar{display:inline-block;max-width:100%;background:rgba(20,16,13,.88);border:1px dashed #c9973f;color:#f0e6d8;border-radius:999px;padding:5px 12px;font-size:12px;pointer-events:auto}
+#poolwrap{margin-top:6px;pointer-events:auto}
+#poollabel{font-size:13px;color:#f0e6d8;text-shadow:0 1px 3px #000;margin-bottom:5px}
+#pool{display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:2px}
+#playerinfo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,62vw);max-height:calc(100% - 14px);overflow-y:auto;z-index:20;padding:10px 52px 10px 12px;font-size:12.5px;line-height:1.55}
+#playerinfo .popclose{position:sticky;float:right;top:0;right:0;margin:-4px -44px 4px 8px}
+.infocards{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.infocardwrap{text-align:center;font-size:10px;color:#5a4832}
+#selectwrap:not(.hidden){position:fixed;left:0;right:0;top:38px;bottom:0;z-index:40;background:rgba(18,13,10,.94);padding:8px 10px;display:flex;flex-direction:column}
+.gengrid{flex:1;min-height:0;display:flex;gap:9px;overflow-x:auto;overflow-y:hidden;padding:7px 2px;align-items:stretch}
+.selectfoot{display:flex;align-items:center;gap:8px;margin-top:6px}
+.selectfoot .picked{flex:1;min-width:0;white-space:nowrap;overflow-x:auto;font-size:12px;line-height:1.9;scrollbar-width:none}
+.selectfoot .picked::-webkit-scrollbar{display:none}
+#confirmgen{flex:0 0 220px}
+#bottombar{flex:0 0 114px;display:flex;gap:6px;padding:5px 8px 7px;background:linear-gradient(180deg,#2a211a,#1d1712);border-top:1px solid #c9973f66;z-index:30}
+#hand{flex:1;min-width:0;display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:12px 4px 2px;align-items:flex-start;scrollbar-width:thin}
+#hand .nohand{color:#b8a888;font-size:13px;padding:18px 6px}
+#actioncol{flex:0 0 188px;display:flex;flex-direction:column;gap:5px;min-height:0}
+#carddesc{flex:0 0 42px;overflow-y:auto;font-size:11px;line-height:1.35;color:#e8dcc0;background:rgba(255,246,220,.08);border:1px solid #4a3a28;border-radius:8px;padding:5px 7px}
+#actions{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;overflow-y:auto}
+#actions button{flex:1 1 auto;padding:8px 10px;font-size:13px}
+/* 长按简介弹窗 */
+#lppopup{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;
+ background:rgba(10,8,6,.5);padding:14px}
+#lppopup.hidden{display:none}
+#lpbox{position:relative;max-width:min(540px,88vw)}
+#lpinner{max-height:88dvh;overflow-y:auto;padding:14px 52px 14px 16px;font-size:14.5px;line-height:1.6}
+.popclose{position:absolute;top:6px;right:6px;z-index:5;width:42px;height:42px;min-width:42px;border-radius:50%;border:2px solid #8a6a3a;background:#a33;color:#fff;font-size:24px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.popclose:active{background:#c44}
+#lpinner .lptitle{font-size:19px;font-weight:800;margin-bottom:4px}
+#lpinner .lpsub{color:#5a4832;font-size:12.5px;margin-bottom:8px}
+#lpinner .lpskill{margin-bottom:7px}
+#lpinner .lpshort{background:#f3dfae;border-left:4px solid #c9973f;border-radius:6px;padding:5px 9px;margin:2px 0 4px;font-weight:700}
+#lpinner .lpshort .tag{background:#c9973f;color:#1a1512;border-radius:4px;font-size:11px;padding:1px 5px;margin-right:6px;font-weight:800}
+#playerinfo .lpshort{background:#f3dfae;border-left:4px solid #c9973f;border-radius:6px;padding:3px 8px;margin:2px 0;font-weight:700}
+#lpinner .lpcardwrap{display:flex;gap:14px;align-items:flex-start}
+#lpinner .pcard.stage{width:104px;height:136px;flex:0 0 auto}
+#lpinner .pcard.stage .pcart{height:52px}
+#lpinner .lpdesc{flex:1;min-width:0}
+#lpinner .lphint{margin-top:9px;color:#8a7452;font-size:11.5px;text-align:center}
+[data-lp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+/* 语音面板 / 日志抽屉 */
+body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340px,92vw);box-shadow:0 10px 26px rgba(0,0,0,.6);margin:0}
+#voicebar .row button{font-size:14px;padding:9px 6px}
+#voicestatus{font-size:12px;color:#b8a888;margin-top:6px;line-height:1.5}
+#logwrap{position:fixed;left:0;top:38px;bottom:0;width:min(370px,78vw);z-index:65;background:rgba(23,18,14,.97);border-right:1px solid #c9973f88;padding:9px;display:flex;flex-direction:column;gap:7px;box-shadow:10px 0 26px rgba(0,0,0,.55)}
+#selfinfo{flex:0 0 auto;max-height:96px;overflow-y:auto;font-size:11.5px;color:#e8c87a;line-height:1.55;background:#241b14;border-radius:8px;padding:6px 9px}
+#log{flex:1;min-height:0;overflow-y:auto;background:#14100d;border-radius:10px;padding:9px;font-size:12px;color:#cbbfa5;line-height:1.55}
+.quick{display:flex;flex-wrap:wrap;gap:5px}
+.quick button{padding:5px 9px;font-size:12px;background:#4a3a28}
+#chatbar{display:flex;gap:6px}#chatbar input{margin:0;flex:1;min-width:0}
+#leave{flex:0 0 auto}
+/* 竖屏旋转提示 */
+#rotateTip{display:none}
+@media (orientation:portrait) and (max-width:900px){
+ body.ingame #rotateTip{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at center,#33482e,#14100d 78%);text-align:center;padding:24px}
+ .phoneicon{width:54px;height:96px;border:3px solid #e8c87a;border-radius:11px;position:relative;animation:rotatePhone 1.5s ease-in-out infinite alternate}
+ .phoneicon:after{content:"";position:absolute;left:50%;bottom:6px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:#e8c87a}
+ @keyframes rotatePhone{from{transform:rotate(0deg)}to{transform:rotate(90deg)}}
+ #rotateTip .rt{font-size:21px;font-weight:800;color:#f0e6d8}
+ #rotateTip .rs{font-size:13px;color:#b8a888;line-height:1.6}
+}
+/* 矮横屏（844x390 / 915x412）尺寸优化 */
+@media (orientation:landscape) and (max-height:430px){
+ #topbar{flex-basis:34px}#banner{font-size:13px}.topbtn{padding:5px 8px;font-size:12.5px}
+ #bottombar{flex-basis:104px}
+ #hand{padding-top:11px}
+ .pcard{width:64px;height:84px}.pcard.pool{width:66px;height:86px}
+ .pcart{height:31px}.pcdesc{-webkit-line-clamp:2}
+ #actioncol{flex-basis:176px}#carddesc{flex-basis:36px}
+ .pl{width:112px;height:68px}.genavatar{flex-basis:23px;width:23px;height:23px}.genname2{font-size:13px}.hpbox{font-size:10.5px}
+ .pl.selfseat{height:44px;top:calc(100% - 24px)}
+ #selectwrap:not(.hidden){top:34px}
+ .genart{height:56px}.gencard{flex-basis:156px}.genbanner{font-size:16px;letter-spacing:2px}
+ #logwrap{top:34px}
+ #stagecards{min-height:86px;gap:7px}
+ .pcard.stage{width:66px;height:86px}.pcard.stage .pcart{height:30px}.pcard.stage .banner{font-size:14px}
+ .pcard.recent{width:37px;height:50px}
+ #stagerecent{width:78px}
+ #stagecapwrap{width:168px}
+ #stagecap{font-size:12px;padding:1px 10px}
+ #stagesettle{font-size:11px}
+ #stageempty{padding:22px 0}
+ body.ingame #voicebar{top:40px}
+}
+@media (orientation:landscape) and (max-width:760px){
+ .pl{width:98px;font-size:10px}.pl.selfseat{width:300px}
+ #actioncol{flex-basis:152px}.pcard{width:60px}
+ #center{width:56vw}
+}
+</style></head><body>
+<div id="toast"></div>
+<div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
+<div id="edgeglow"></div>
+<div id="rotateTip">
+  <div class="phoneicon"></div>
+  <div class="rt">请横屏游玩</div>
+  <div class="rs">把手机横过来，围桌布局才摆得开。<br>也可以点下面按钮尝试全屏横屏。</div>
+  <button id="rotateFs" class="gold">⛶ 全屏横屏</button>
+</div>
+<div class="wrap">
+<h1>三国对决</h1><div class="sub">5-8 人身份局 · 豪华版57将160牌 · AI 补位<br>房主开房后请保持页面打开，朋友输房间号加入</div>
+
+<div id="lobby">
+  <div class="card">
+    <div>你的昵称</div>
+    <input id="name" maxlength="10" placeholder="比如：曹曹">
+    <div>开房间</div>
+    <div class="sizebtns" id="sizebtns">
+      <button type="button" class="sizebtn" data-size="5">5人间</button>
+      <button type="button" class="sizebtn" data-size="6">6人间</button>
+      <button type="button" class="sizebtn" data-size="7">7人间</button>
+      <button type="button" class="sizebtn sel" data-size="8">8人间</button>
+    </div>
+    <button id="create" style="width:100%">创建8人间</button>
+  </div>
+  <div class="card">
+    <div>加入朋友的房间</div>
+    <input id="joincode" inputmode="numeric" maxlength="6" placeholder="6 位房间号">
+    <button id="join" class="gold" style="width:100%">加入房间</button>
+  </div>
+  <div class="card" style="font-size:13px;line-height:1.7;color:#cbbfa5">
+    玩法：开局先选将（主公先选，每人 5 选 1），主公公开，其余身份隐藏。反贼杀主公、主忠清反贼内奸、内奸单挑杀主公。
+    点选手牌再点目标出牌；人不够 AI 自动补位，一个人也能开。进入对局后请横屏游玩。
+  </div>
+</div>
+
+<div id="voicebar" class="card hidden">
+  <div style="font-size:14px;margin-bottom:7px">🎙 房间语音（真人开麦互聊，AI 不参与）</div>
+  <div class="row">
+    <button id="micbtn" class="gold">🎤 开麦加入语音</button>
+    <button id="listenbtn" class="sec">🎧 只听不说</button>
+    <button id="muteallbtn" class="sec">🔇 全部静音</button>
+  </div>
+  <div id="voicestatus">默认不开麦。点「开麦加入语音」浏览器会请求麦克风权限；「全部静音」= 听不到任何人的声音。</div>
+  <div id="voiceaudios" class="hidden"></div>
+</div>
+
+<div id="room" class="hidden">
+  <div class="card">
+    <div id="roomtitle">房间</div>
+    <div style="text-align:center">房间号（发给朋友）</div>
+    <div class="code" id="roomcode"></div>
+    <div id="shareinfo"></div>
+    <button id="copyshare" class="sec" style="width:100%;margin-top:6px">复制分享信息</button>
+    <div id="seats" style="line-height:1.9;font-size:14px"></div>
+    <button id="start" style="width:100%;margin-top:8px">开始游戏（AI 补满）</button>
+    <div id="waithint" style="text-align:center;color:#b8a888;font-size:12px;margin-top:6px"></div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="topbar">
+    <div id="banner"></div>
+    <button id="voicebtn" class="topbtn">🎙 语音</button>
+    <button id="announcebtn" class="topbtn sec">🔊 播报：开</button>
+    <button id="logbtn" class="topbtn">📜 日志</button>
+    <button id="autobtn" class="topbtn">托管：关</button>
+    <button id="fsbtn" class="topbtn gold">⛶ 全屏</button>
+  </div>
+  <div id="table">
+    <div id="players"></div>
+    <div id="center">
+      <div id="stage">
+        <div id="stagecards">
+          <div id="stagerecent"></div>
+          <div id="stagemain"><div id="stageempty">打出的牌会展示在这里</div></div>
+        </div>
+        <div id="stagecapwrap">
+          <div id="turnbanner" class="hidden"></div>
+          <div id="stagecap" class="hidden"></div>
+          <div id="stagesettle"></div>
+        </div>
+      </div>
+      <div id="modebar" class="hidden"></div>
+      <div id="poolwrap" class="hidden"><div id="poollabel">点选一张牌：</div><div id="pool"></div></div>
+    </div>
+    <div id="playerinfo" class="paper hidden"></div>
+  </div>
+  <div id="selectwrap" class="hidden"></div>
+  <div id="bottombar">
+    <div id="hand"></div>
+    <div id="actioncol">
+      <div id="carddesc"></div>
+      <div id="actions"></div>
+    </div>
+  </div>
+  <div id="logwrap" class="hidden">
+    <div id="selfinfo"></div>
+    <div id="log"></div>
+    <div class="quick" id="quick"></div>
+    <div id="chatbar"><input id="chatinput" maxlength="40" placeholder="说点什么…"><button id="chatsend" class="sec">发送</button></div>
+    <button id="leave" class="sec">离开房间</button>
+  </div>
+</div>
+</div>
+
+<script src="js/mqtt.js"></script>
+<script src="js/transport.js"></script>
+<script>
+var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
+// 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
+// 队列保底停留：AI 每 650ms 走一步，杀/无懈若直接被下一张覆盖只闪 650ms，
+// 玩家根本看不清（用户反馈「出杀无懈中间没牌」）。每张展示牌至少停留
+// stageHoldMs 才轮到下一张；积压时自动加速；轮到自己响应时快进到最新牌。
+var STAGE={items:[],queue:[],lastSeq:0,seeded:false,animSeq:0,holdUntil:0,timer:null,game:null};
+function resetStage(){if(STAGE.timer)clearTimeout(STAGE.timer);
+  STAGE={items:[],queue:[],lastSeq:0,seeded:false,animSeq:0,holdUntil:0,timer:null,game:null};FX={};}
+function stageHoldMs(ev){
+  var base=(ev.action==='play'||ev.action==='respond')?1500
+    :(ev.action==='equip'||ev.action==='judge')?1200:900;
+  if(STAGE.queue.length>=3)base=Math.max(600,Math.round(base/2)); // 积压加速，不堵结算
+  return base;
+}
+var FX={};
+var selGeneral=null, infoSeat=null, selectDeadlineAt=0, pendingDeadlineAt=0;
+var CARD_NAME={sha:'杀',huosha:'火杀',leisha:'雷杀',shan:'闪',tao:'桃',jiu:'酒',juedou:'决斗',chai:'过河拆桥',shun:'顺手牵羊',nanman:'南蛮入侵',wanjian:'万箭齐发',taoyuan:'桃园结义',wugu:'五谷丰登',wuzhong:'无中生有',jiedao:'借刀杀人',huogong:'火攻',tiesuo:'铁索连环',lebusishu:'乐不思蜀',bingliang:'兵粮寸断',shandian:'闪电',wuxie:'无懈可击',zhuge:'诸葛连弩',qinggang:'青釭剑',cixiong:'雌雄双股剑',qinglong:'青龙偃月刀',zhangba:'丈八蛇矛',guanshi:'贯石斧',fangtian:'方天画戟',qilin:'麒麟弓',hanbing:'寒冰剑',guding:'古锭刀',zhuque:'朱雀羽扇',bagua:'八卦阵',renwang:'仁王盾',tengjia:'藤甲',baiyin:'白银狮子',plus:'+1马',minus:'-1马',juedai:'绝影',dilu:'的卢',zhuahuang:'爪黄飞电',hualiu:'骅骝',chitu:'赤兔',dayuan:'大宛',zixing:'紫骍'};
+// 每张牌的用途说明（只用文字呈现，语音播报只念牌名）
+var CARD_DESC={
+sha:'对攻击范围内一名角色使用，对方需出【闪】，否则受1点伤害。每回合限用一次（咆哮/连弩除外）。',
+huosha:'火属性【杀】：命中造成1点火焰伤害，横置角色之间会传导；对藤甲伤害+1。',
+leisha:'雷属性【杀】：命中造成1点雷电伤害，横置角色之间会传导。',
+shan:'响应【杀】或【万箭齐发】时打出，抵消这次伤害。',
+tao:'出牌阶段回复自己1点体力；有人濒死时也可打出救人。',
+jiu:'出牌阶段使用，本回合下一张【杀】伤害+1；自己濒死时可当桃自救。每回合限一次。',
+juedou:'与一名角色轮流出【杀】，先不出杀的一方受1点伤害。',
+chai:'弃置一名角色的一张牌（手牌或装备）。',
+shun:'获得距离1以内一名角色的一张牌（手牌或装备）。',
+nanman:'所有其他角色各需出【杀】，否则受1点伤害。',
+wanjian:'所有其他角色各需出【闪】，否则受1点伤害。',
+taoyuan:'所有受伤角色各回复1点体力。',
+wugu:'亮出等同存活人数的牌，从你开始每人选一张加入手牌。',
+wuzhong:'摸两张牌。',
+jiedao:'选一名有武器的角色（持刀者）和其攻击范围内的一名角色（被杀者）：持刀者须对被杀者出【杀】，否则把武器交给你。先点持刀者，再点被杀者。',
+huogong:'目标展示一张手牌，你弃一张同花色手牌，便对其造成1点火焰伤害。',
+tiesuo:'选0-2名角色横置或重置：横置角色受到属性伤害时会传导给其他横置角色；不选人直接确认则重铸（弃掉摸一张）。',
+lebusishu:'放进一名其他角色的判定区：其回合判定非红桃则跳过出牌阶段。',
+bingliang:'放进距离1以内一名其他角色的判定区：其回合判定非梅花则跳过摸牌阶段。',
+shandian:'放进自己判定区：判定黑桃2-9受3点雷电伤害，否则移到下家判定区。',
+wuxie:'抵消一张锦囊牌的效果；也可以抵消别人的【无懈可击】。',
+zhuge:'武器·攻击范围1：出牌阶段使用【杀】无次数限制。',
+qinggang:'武器·攻击范围2：你的【杀】无视目标防具。',
+cixiong:'武器·攻击范围2：【杀】指定异性角色时，对方弃一张手牌或你摸一张牌。',
+qinglong:'武器·攻击范围2：【杀】被【闪】抵消时，可再对同一目标出【杀】。',
+zhangba:'武器·攻击范围3：可将两张手牌当【杀】使用（选两张牌后点下方按钮）。',
+guanshi:'武器·攻击范围3：【杀】被【闪】抵消时，可弃两张牌强制命中。',
+fangtian:'武器·攻击范围4：若【杀】是你最后一张手牌，可额外指定至多两个目标。',
+qilin:'武器·攻击范围5：【杀】命中时可弃置对方一匹马。',
+hanbing:'武器·攻击范围2：【杀】命中时可改为弃置对方两张牌，不造成伤害。',
+guding:'武器·攻击范围2：对方没有手牌时，【杀】伤害+1。',
+zhuque:'武器·攻击范围4：可将普通【杀】当火杀使用。',
+bagua:'防具：需要出【闪】时判定，红色视为出闪。',
+renwang:'防具：黑色【杀】对你无效。',
+tengjia:'防具：普通【杀】和【万箭齐发】对你无效；受到火焰伤害时+1。',
+baiyin:'防具：你每次受到的伤害最多为1点；失去它时回复1点体力。',
+plus:'防御马：别人计算与你的距离时+1，更难被杀和顺。',
+minus:'进攻马：你计算与别人的距离时-1，更容易够到人。',
+juedai:'防御马（+1马）：别人计算与你的距离时+1。',
+dilu:'防御马（+1马）：别人计算与你的距离时+1。',
+zhuahuang:'防御马（+1马）：别人计算与你的距离时+1。',
+hualiu:'进攻马（-1马）：你计算与别人的距离时-1。',
+chitu:'进攻马（-1马）：你计算与别人的距离时-1。',
+dayuan:'进攻马（-1马）：你计算与别人的距离时-1。',
+zixing:'进攻马（-1马）：你计算与别人的距离时-1。'};
+var SUIT={spade:'♠',heart:'♥',club:'♣',diamond:'♦'};
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';setTimeout(function(){e.style.display='none'},2600)}
+function isRed(c){return c.suit==='heart'||c.suit==='diamond'}
+
+// ================= 纸质风原创卡面（CSS/SVG 现画，无外部图片，不临摹官方素材） =================
+var CARD_TRAD={sha:'殺',huosha:'火殺',leisha:'雷殺',shan:'閃',tao:'桃',jiu:'酒',juedou:'決鬥',chai:'過河拆橋',shun:'順手牽羊',nanman:'南蠻入侵',wanjian:'萬箭齊發',taoyuan:'桃園結義',wugu:'五穀豐登',wuxie:'無懈可擊',wuzhong:'無中生有',jiedao:'借刀殺人',huogong:'火攻',tiesuo:'鐵索連環',lebusishu:'樂不思蜀',bingliang:'兵糧寸斷',shandian:'閃電',zhuge:'諸葛連弩',qinggang:'青釭劍',cixiong:'雌雄雙股劍',hanbing:'寒冰劍',guanshi:'貫石斧',qinglong:'青龍偃月刀',zhangba:'丈八蛇矛',fangtian:'方天畫戟',qilin:'麒麟弓',guding:'古錠刀',zhuque:'朱雀羽扇',bagua:'八卦陣',renwang:'仁王盾',tengjia:'藤甲',baiyin:'白銀獅子',juedai:'絕影',dilu:'的盧',zhuahuang:'爪黃飛電',hualiu:'驊騮',chitu:'赤兔',dayuan:'大宛',zixing:'紫騂',plus:'+1馬',minus:'-1馬'};
+var KINGDOM_COLOR={wei:'#2e5f8a',shu:'#a83226',wu:'#2e7d4f',qun:'#6b6259',god:'#a87b14'};
+// 每种牌型一张原创简笔 SVG 插图（viewBox 0 0 64 48，墨线+淡彩）
+var CARD_ART={
+sha:'<path d="M14 40 L42 12 L50 6 L48 16 L22 42 Z" fill="#d9dee2" stroke="#33261a" stroke-width="2"/><path d="M12 34 L20 42" stroke="#8a6420" stroke-width="4" stroke-linecap="round"/><path d="M8 44 L16 36" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M30 8 Q44 4 54 12" fill="none" stroke="#b03a2e" stroke-width="2.5" stroke-linecap="round"/>',
+huosha:'<path d="M12 42 L38 16 L46 10 L44 20 L20 44 Z" fill="#e8d9c8" stroke="#33261a" stroke-width="2"/><path d="M10 36 L18 44" stroke="#8a6420" stroke-width="4" stroke-linecap="round"/><path d="M46 4 Q56 16 50 26 Q44 18 46 12 Q40 18 42 26 Q34 16 42 6 Q44 12 46 4Z" fill="#d35400" stroke="#7e281c" stroke-width="1.6"/>',
+leisha:'<path d="M12 42 L38 16 L46 10 L44 20 L20 44 Z" fill="#dfe6ee" stroke="#33261a" stroke-width="2"/><path d="M10 36 L18 44" stroke="#8a6420" stroke-width="4" stroke-linecap="round"/><path d="M50 2 L40 20 L48 20 L38 38 L58 16 L49 16 Z" fill="#f1c40f" stroke="#8a6420" stroke-width="1.6"/>',
+shan:'<path d="M14 12 Q26 8 30 18 Q34 8 46 12" fill="none" stroke="#7f8c8d" stroke-width="2.5" stroke-linecap="round" opacity=".55"/><path d="M10 24 Q24 19 30 30 Q37 19 52 24" fill="none" stroke="#5d7a8a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/><circle cx="32" cy="14" r="5" fill="#e8c39a" stroke="#33261a" stroke-width="1.8"/><path d="M32 19 L26 34 L20 44 M32 19 L40 30 L46 42 M28 26 L16 30 M36 26 L48 22" fill="none" stroke="#2e5f8a" stroke-width="3" stroke-linecap="round"/>',
+tao:'<path d="M32 44 Q12 38 14 22 Q15 10 28 11 Q31 8 34 11 Q48 9 50 22 Q52 38 32 44Z" fill="#f2a49b" stroke="#8c3a30" stroke-width="2"/><path d="M32 11 Q30 24 32 42" fill="none" stroke="#c97a6d" stroke-width="2"/><path d="M33 10 Q36 3 44 3 Q43 11 35 12Z" fill="#4e7a3a" stroke="#33512a" stroke-width="1.6"/><path d="M20 20 Q24 15 29 15" fill="none" stroke="#fff3e0" stroke-width="2.5" stroke-linecap="round"/>',
+jiu:'<path d="M24 14 L40 14 L42 20 Q50 26 48 36 Q46 45 32 45 Q18 45 16 36 Q14 26 22 20Z" fill="#7a4a2b" stroke="#33261a" stroke-width="2"/><rect x="25" y="8" width="14" height="7" rx="2" fill="#a83226" stroke="#33261a" stroke-width="1.8"/><path d="M20 32 Q32 27 44 32" fill="none" stroke="#e8c87a" stroke-width="2.5"/><circle cx="32" cy="37" r="4" fill="none" stroke="#e8c87a" stroke-width="2"/><path d="M52 34 L60 34 L58 43 L54 43Z" fill="#d9dee2" stroke="#33261a" stroke-width="1.6"/>',
+juedou:'<path d="M10 8 L44 40 L50 44 L46 34 L16 6Z" fill="#d9dee2" stroke="#33261a" stroke-width="2"/><path d="M54 8 L20 40 L14 44 L18 34 L48 6Z" fill="#e8d9c8" stroke="#33261a" stroke-width="2"/><path d="M8 42 L15 35 M56 42 L49 35" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M32 4 L35 11 L32 18 L29 11Z" fill="#f1c40f" stroke="#8a6420" stroke-width="1.4"/>',
+chai:'<path d="M4 26 Q18 14 30 22 L28 30 Q16 24 4 34Z" fill="#8a6a44" stroke="#33261a" stroke-width="2"/><path d="M60 26 Q46 14 34 22 L36 30 Q48 24 60 34Z" fill="#8a6a44" stroke="#33261a" stroke-width="2"/><path d="M30 22 L33 27 L30 31 M34 22 L31 27 L34 31" fill="none" stroke="#5a3a22" stroke-width="2"/><path d="M6 42 Q14 38 22 42 Q30 46 38 42 Q46 38 58 42" fill="none" stroke="#2e6b8a" stroke-width="2.5" stroke-linecap="round"/><path d="M12 20 L12 28 M52 20 L52 28" stroke="#33261a" stroke-width="2.5"/>',
+shun:'<ellipse cx="30" cy="28" rx="17" ry="11" fill="#f4ecd8" stroke="#33261a" stroke-width="2"/><circle cx="20" cy="21" r="6" fill="#f4ecd8" stroke="#33261a" stroke-width="1.6"/><circle cx="31" cy="19" r="6" fill="#f4ecd8" stroke="#33261a" stroke-width="1.6"/><circle cx="41" cy="23" r="6" fill="#f4ecd8" stroke="#33261a" stroke-width="1.6"/><ellipse cx="50" cy="27" rx="6" ry="5" fill="#e8c39a" stroke="#33261a" stroke-width="1.8"/><path d="M46 21 Q42 15 47 14 Q50 17 48 21" fill="none" stroke="#8a6420" stroke-width="2.2"/><circle cx="52" cy="26" r="1.3" fill="#33261a"/><path d="M21 38 L21 45 M38 38 L38 45" stroke="#33261a" stroke-width="2.5" stroke-linecap="round"/>',
+nanman:'<path d="M8 36 Q26 40 44 26 L56 12 Q58 26 48 36 Q30 48 10 43Z" fill="#c9973f" stroke="#6b4a12" stroke-width="2"/><ellipse cx="53" cy="15" rx="5" ry="8" transform="rotate(38 53 15)" fill="#8a6420" stroke="#33261a" stroke-width="1.8"/><path d="M14 30 Q28 34 42 24" fill="none" stroke="#7e5a18" stroke-width="2"/><path d="M6 16 Q12 10 20 10 M4 24 Q10 20 16 20" fill="none" stroke="#b03a2e" stroke-width="2.2" stroke-linecap="round"/>',
+wanjian:'<g stroke="#33261a" stroke-width="2.2" stroke-linecap="round"><path d="M14 6 L40 34"/><path d="M30 4 L54 30"/><path d="M4 18 L28 42"/></g><g fill="#5d7a8a" stroke="#33261a" stroke-width="1.4"><path d="M40 34 L34 33 L38 27Z"/><path d="M54 30 L48 29 L52 23Z"/><path d="M28 42 L22 41 L26 35Z"/></g><g fill="#b03a2e"><path d="M14 6 L8 4 L11 11Z"/><path d="M30 4 L24 2 L27 9Z"/><path d="M4 18 L0 14 L2 22Z"/></g>',
+taoyuan:'<path d="M8 44 Q24 30 30 16 Q36 6 52 4" fill="none" stroke="#5a3a22" stroke-width="3.5" stroke-linecap="round"/><path d="M26 24 Q18 18 10 18 M34 13 Q30 6 24 4" fill="none" stroke="#5a3a22" stroke-width="2.5" stroke-linecap="round"/><g fill="#f2a7bb" stroke="#a85a72" stroke-width="1.3"><circle cx="14" cy="16" r="5"/><circle cx="26" cy="6" r="5"/><circle cx="40" cy="10" r="6"/><circle cx="52" cy="6" r="4.5"/><circle cx="30" cy="20" r="4.5"/></g><g fill="#fdf6e0"><circle cx="14" cy="16" r="1.6"/><circle cx="40" cy="10" r="1.8"/><circle cx="26" cy="6" r="1.6"/></g>',
+wugu:'<g stroke="#8a6420" stroke-width="2.2" stroke-linecap="round"><path d="M32 46 L32 16"/><path d="M20 46 Q22 30 16 18"/><path d="M44 46 Q42 30 48 18"/></g><g fill="#e3b94e" stroke="#8a6420" stroke-width="1.3"><ellipse cx="32" cy="11" rx="4" ry="7"/><ellipse cx="25" cy="17" rx="3.6" ry="6" transform="rotate(-24 25 17)"/><ellipse cx="39" cy="17" rx="3.6" ry="6" transform="rotate(24 39 17)"/><ellipse cx="15" cy="14" rx="3.4" ry="6" transform="rotate(-18 15 14)"/><ellipse cx="49" cy="14" rx="3.4" ry="6" transform="rotate(18 49 14)"/></g>',
+wuxie:'<path d="M32 4 L52 10 L52 24 Q52 39 32 46 Q12 39 12 24 L12 10Z" fill="#2e6b6b" stroke="#173d3d" stroke-width="2.2"/><path d="M32 9 L47 13 L47 24 Q47 35 32 41 Q17 35 17 24 L17 13Z" fill="#e9d9ae" stroke="#8a6420" stroke-width="1.6"/><path d="M23 25 L30 32 L42 18" fill="none" stroke="#b03a2e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+wuzhong:'<circle cx="32" cy="18" r="8" fill="#f6d873" stroke="#a87b14" stroke-width="2"/><g stroke="#d99a26" stroke-width="2.4" stroke-linecap="round"><path d="M32 3 L32 7"/><path d="M16 8 L19 12"/><path d="M48 8 L45 12"/><path d="M12 20 L17 20"/><path d="M52 20 L47 20"/></g><path d="M10 44 Q14 32 24 30 L28 38 Q20 40 16 45Z" fill="#e8c39a" stroke="#33261a" stroke-width="1.8"/><path d="M54 44 Q50 32 40 30 L36 38 Q44 40 48 45Z" fill="#e8c39a" stroke="#33261a" stroke-width="1.8"/>',
+jiedao:'<path d="M16 42 L44 14 L52 8 L50 18 L24 44Z" fill="#d9dee2" stroke="#33261a" stroke-width="2"/><path d="M14 36 L22 44" stroke="#8a6420" stroke-width="4" stroke-linecap="round"/><path d="M8 22 Q4 12 12 8 Q15 13 14 18 Q20 12 24 16 Q18 24 12 25Z" fill="#e8c39a" stroke="#33261a" stroke-width="1.8"/><path d="M40 40 Q48 38 54 42" fill="none" stroke="#b03a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M54 42 L48 40 L51 35Z" fill="#b03a2e"/>',
+huogong:'<path d="M32 3 Q44 16 42 28 Q52 20 50 10 Q60 24 52 36 Q44 46 32 46 Q18 46 12 35 Q7 24 15 13 Q16 22 21 26 Q18 13 27 5 Q27 13 31 17 Q29 9 32 3Z" fill="#d35400" stroke="#7e281c" stroke-width="1.8"/><path d="M32 20 Q40 28 37 37 Q34 43 29 41 Q22 38 25 29 Q27 24 32 20Z" fill="#f1c40f"/><path d="M14 45 L50 45" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/>',
+tiesuo:'<g fill="none" stroke="#5d6d7e" stroke-width="3.4"><ellipse cx="17" cy="17" rx="10" ry="6.5" transform="rotate(-32 17 17)"/><ellipse cx="32" cy="24" rx="10" ry="6.5" transform="rotate(-32 32 24)"/><ellipse cx="47" cy="31" rx="10" ry="6.5" transform="rotate(-32 47 31)"/></g><g fill="none" stroke="#aebfd0" stroke-width="1.4"><ellipse cx="17" cy="17" rx="10" ry="6.5" transform="rotate(-32 17 17)"/><ellipse cx="47" cy="31" rx="10" ry="6.5" transform="rotate(-32 47 31)"/></g><path d="M8 42 Q20 36 30 41 Q42 46 56 40" fill="none" stroke="#8a6420" stroke-width="2" stroke-dasharray="4 3"/>',
+lebusishu:'<path d="M24 38 L24 12 L44 8 L44 32" fill="none" stroke="#2e5f8a" stroke-width="3"/><path d="M24 12 L44 8 L44 15 L24 19Z" fill="#2e5f8a"/><ellipse cx="19" cy="39" rx="6" ry="4.6" transform="rotate(-18 19 39)" fill="#b03a2e" stroke="#6e2016" stroke-width="1.5"/><ellipse cx="39" cy="33" rx="6" ry="4.6" transform="rotate(-18 39 33)" fill="#b03a2e" stroke="#6e2016" stroke-width="1.5"/><circle cx="54" cy="14" r="3" fill="#c9973f"/><path d="M57 14 L57 5" stroke="#c9973f" stroke-width="2.2"/>',
+bingliang:'<path d="M24 14 Q32 9 40 14 L44 22 Q52 32 47 41 Q42 47 32 47 Q22 47 17 41 Q12 32 20 22Z" fill="#c8a86a" stroke="#6b4a12" stroke-width="2"/><path d="M23 15 Q32 20 41 15" fill="none" stroke="#6b4a12" stroke-width="2.4"/><path d="M26 10 Q32 5 38 10" fill="none" stroke="#6b4a12" stroke-width="2.4"/><path d="M32 38 L32 26 M32 30 Q26 28 25 23 M32 28 Q38 26 39 21" fill="none" stroke="#8a6420" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="32" cy="22" rx="3" ry="5" fill="#e3b94e" stroke="#8a6420" stroke-width="1.2"/>',
+shandian:'<path d="M16 22 Q8 22 9 15 Q10 8 18 9 Q21 3 30 4 Q40 3 44 10 Q54 9 55 17 Q56 23 47 23Z" fill="#5d6d7e" stroke="#33261a" stroke-width="2"/><path d="M34 20 L24 38 L31 38 L26 47 L42 30 L34 30Z" fill="#f1c40f" stroke="#8a6420" stroke-width="1.7"/>',
+zhuge:'<path d="M10 14 Q32 4 54 14" fill="none" stroke="#5a3a22" stroke-width="3.5" stroke-linecap="round"/><path d="M10 14 L32 26 L54 14" fill="none" stroke="#8a7a5a" stroke-width="1.6"/><rect x="27" y="18" width="10" height="24" rx="2" fill="#8a6a44" stroke="#33261a" stroke-width="2"/><path d="M32 40 L32 12" stroke="#33261a" stroke-width="2.4"/><path d="M32 6 L27 14 L37 14Z" fill="#5d7a8a" stroke="#33261a" stroke-width="1.4"/><path d="M20 34 L44 34" stroke="#c9973f" stroke-width="2.4"/>',
+qinggang:'<path d="M28 42 L28 12 L32 4 L36 12 L36 42Z" fill="#bcd3e8" stroke="#2e5f8a" stroke-width="2"/><path d="M32 10 L32 40" stroke="#2e5f8a" stroke-width="1.6"/><path d="M20 42 L44 42" stroke="#8a6420" stroke-width="4" stroke-linecap="round"/><path d="M32 42 L32 47" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M14 18 Q18 12 24 12 M40 12 Q46 12 50 18" fill="none" stroke="#7fb3d5" stroke-width="2" stroke-linecap="round"/>',
+cixiong:'<path d="M24 40 L18 12 L22 5 L27 12 L30 40Z" fill="#f0c8d8" stroke="#8a4a62" stroke-width="2"/><path d="M40 40 L46 12 L42 5 L37 12 L34 40Z" fill="#bcd3e8" stroke="#2e5f8a" stroke-width="2"/><path d="M17 41 L32 41 M32 41 L47 41" stroke="#8a6420" stroke-width="3.6" stroke-linecap="round"/><circle cx="32" cy="24" r="4" fill="#f6d873" stroke="#a87b14" stroke-width="1.6"/>',
+hanbing:'<path d="M28 42 L28 12 L32 4 L36 12 L36 42Z" fill="#eaf4fb" stroke="#5d8aa8" stroke-width="2"/><path d="M20 42 L44 42" stroke="#5d8aa8" stroke-width="4" stroke-linecap="round"/><g stroke="#7fb3d5" stroke-width="2" stroke-linecap="round"><path d="M13 10 L13 22 M8 16 L18 16 M9 12 L17 20 M17 12 L9 20"/><path d="M51 22 L51 34 M46 28 L56 28 M47 24 L55 32 M55 24 L47 32"/></g>',
+guanshi:'<path d="M30 46 L38 10" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M36 6 Q56 8 56 24 Q46 30 38 24 Q34 14 36 6Z" fill="#b8c0c8" stroke="#33261a" stroke-width="2"/><path d="M52 12 Q56 18 53 25" fill="none" stroke="#eef2f5" stroke-width="2.4"/><path d="M12 40 L24 34 L20 44Z" fill="#9a8a76" stroke="#5a4a38" stroke-width="1.6"/>',
+qinglong:'<path d="M16 46 L40 14" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M38 16 Q40 3 56 3 Q50 12 54 20 Q44 24 38 16Z" fill="#a8c8b0" stroke="#2e6b3e" stroke-width="2"/><path d="M44 10 Q48 8 52 9" fill="none" stroke="#2e6b3e" stroke-width="2"/><circle cx="38" cy="17" r="3.4" fill="#c9973f" stroke="#6b4a12" stroke-width="1.4"/>',
+zhangba:'<path d="M14 46 L38 16" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M38 16 Q30 10 36 5 Q44 0 48 7 Q52 14 44 15 Q50 20 44 24 Q36 26 38 16Z" fill="#c8ccd2" stroke="#33261a" stroke-width="2"/><circle cx="43" cy="9" r="1.6" fill="#b03a2e"/><path d="M44 13 L52 11" stroke="#b03a2e" stroke-width="1.8" stroke-linecap="round"/>',
+fangtian:'<path d="M32 47 L32 16" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><path d="M32 16 L32 3 L27 12 L32 16 L37 12Z" fill="#d9dee2" stroke="#33261a" stroke-width="1.8"/><path d="M32 20 Q16 12 10 22 Q20 28 32 26Z" fill="#c8ccd2" stroke="#33261a" stroke-width="2"/><path d="M32 20 Q48 12 54 22 Q44 28 32 26Z" fill="#c8ccd2" stroke="#33261a" stroke-width="2"/><path d="M26 34 L38 34" stroke="#b03a2e" stroke-width="3"/>',
+qilin:'<path d="M22 4 Q8 24 22 44" fill="none" stroke="#6b4a12" stroke-width="4" stroke-linecap="round"/><path d="M22 4 L22 44" stroke="#a89880" stroke-width="1.6"/><path d="M16 24 L52 24" stroke="#33261a" stroke-width="2.4"/><path d="M52 24 L43 19 L45 24 L43 29Z" fill="#5d7a8a" stroke="#33261a" stroke-width="1.4"/><path d="M18 24 L10 19 M18 24 L10 29" stroke="#b03a2e" stroke-width="2.2" stroke-linecap="round"/><path d="M38 8 Q42 3 47 5 Q44 10 39 11Z" fill="#c9973f" stroke="#6b4a12" stroke-width="1.4"/>',
+guding:'<path d="M18 40 Q16 16 34 7 L50 5 Q44 22 34 34 L26 42Z" fill="#d8c9a8" stroke="#33261a" stroke-width="2"/><path d="M24 34 Q28 20 40 12" fill="none" stroke="#8a6420" stroke-width="2"/><path d="M14 44 L24 36" stroke="#5a3a22" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="40" r="3" fill="#c9973f" stroke="#6b4a12" stroke-width="1.4"/>',
+zhuque:'<g fill="#c0392b" stroke="#6e2016" stroke-width="1.5"><path d="M32 44 L14 16 Q22 12 27 20Z"/><path d="M32 44 L24 8 Q31 8 33 17Z"/><path d="M32 44 L36 7 Q42 10 40 19Z"/><path d="M32 44 L48 14 Q53 20 46 26Z"/></g><path d="M32 44 L32 47" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="40" r="3.4" fill="#f6d873" stroke="#a87b14" stroke-width="1.4"/>',
+bagua:'<polygon points="32,3 48,10 55,24 48,39 32,46 16,39 9,24 16,10" fill="#e9d9ae" stroke="#33261a" stroke-width="2.2"/><circle cx="32" cy="24" r="10" fill="#f4ecd8" stroke="#33261a" stroke-width="1.8"/><path d="M32 14 A10 10 0 0 1 32 34 A5 5 0 0 1 32 24 A5 5 0 0 0 32 14Z" fill="#33261a"/><circle cx="32" cy="19" r="1.8" fill="#f4ecd8"/><circle cx="32" cy="29" r="1.8" fill="#33261a"/><g stroke="#33261a" stroke-width="2"><path d="M26 7 L38 7"/><path d="M26 42 L38 42"/><path d="M12 18 L12 30"/><path d="M52 18 L52 30"/></g>',
+renwang:'<circle cx="32" cy="24" r="19" fill="#8a6420" stroke="#33261a" stroke-width="2.4"/><circle cx="32" cy="24" r="14" fill="#c9973f" stroke="#6b4a12" stroke-width="1.8"/><circle cx="32" cy="24" r="6" fill="#a83226" stroke="#6e2016" stroke-width="1.8"/><g fill="#f6d873"><circle cx="32" cy="9" r="2"/><circle cx="47" cy="24" r="2"/><circle cx="32" cy="39" r="2"/><circle cx="17" cy="24" r="2"/></g>',
+tengjia:'<path d="M22 6 L28 12 Q32 15 36 12 L42 6 L50 14 L44 20 L44 42 L20 42 L20 20 L14 14Z" fill="#5a7a44" stroke="#2f4423" stroke-width="2"/><path d="M20 24 L44 24 M20 31 L44 31 M20 38 L44 38 M26 18 L26 42 M32 19 L32 42 M38 18 L38 42" stroke="#3d5a2e" stroke-width="1.7"/><path d="M28 12 Q32 15 36 12" fill="none" stroke="#c9973f" stroke-width="2.4"/>',
+baiyin:'<circle cx="32" cy="25" r="17" fill="#dfe3e8" stroke="#6b7684" stroke-width="2.2"/><g fill="#c3cad4" stroke="#6b7684" stroke-width="1.4"><circle cx="17" cy="16" r="5"/><circle cx="47" cy="16" r="5"/><circle cx="15" cy="30" r="5"/><circle cx="49" cy="30" r="5"/><circle cx="32" cy="9" r="5"/></g><circle cx="26" cy="23" r="2" fill="#33261a"/><circle cx="38" cy="23" r="2" fill="#33261a"/><path d="M28 31 Q32 34 36 31 M32 28 L32 31" fill="none" stroke="#6b7684" stroke-width="2" stroke-linecap="round"/><path d="M22 14 L26 19 M42 14 L38 19" stroke="#8a94a2" stroke-width="2.4" stroke-linecap="round"/>',
+juedai:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#3d3a44" stroke="#1f1811" stroke-width="2"/><path d="M15 18 Q10 26 9 35" fill="none" stroke="#1f1811" stroke-width="3"/><circle cx="49" cy="11" r="1.5" fill="#f4ecd8"/><path d="M43 7 Q38 12 37 17" fill="none" stroke="#17141c" stroke-width="3"/>',
+dilu:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#f0ead8" stroke="#6b6259" stroke-width="2"/><ellipse cx="49" cy="11" rx="3" ry="4.4" fill="#fff" stroke="#c9bfa8" stroke-width="1.2"/><circle cx="50" cy="11" r="1.4" fill="#33261a"/><path d="M43 7 Q38 12 37 17" fill="none" stroke="#c9bfa8" stroke-width="3"/><path d="M15 18 Q10 26 9 35" fill="none" stroke="#c9bfa8" stroke-width="3"/>',
+zhuahuang:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#8a5a34" stroke="#4a2f18" stroke-width="2"/><path d="M43 34 L49 39 L43 39Z M14 34 L20 39 L14 39Z" fill="#f1c40f"/><circle cx="49" cy="11" r="1.5" fill="#1f1811"/><path d="M43 7 Q38 12 37 17" fill="none" stroke="#4a2f18" stroke-width="3"/><path d="M20 12 L24 6 L28 12" fill="none" stroke="#d99a26" stroke-width="2.2" stroke-linecap="round"/>',
+hualiu:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#b07a4a" stroke="#5a3a22" stroke-width="2"/><circle cx="26" cy="21" r="3.4" fill="#f0e2cc"/><circle cx="35" cy="24" r="2.6" fill="#f0e2cc"/><circle cx="49" cy="11" r="1.5" fill="#1f1811"/><path d="M43 7 Q38 12 37 17" fill="none" stroke="#5a3a22" stroke-width="3"/>',
+chitu:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#b03a2e" stroke="#5e1a12" stroke-width="2"/><path d="M43 7 Q36 10 34 18 Q40 16 44 12Z" fill="#7e281c"/><path d="M15 18 Q8 24 7 36" fill="none" stroke="#7e281c" stroke-width="3.4"/><circle cx="49" cy="11" r="1.5" fill="#fff3e0"/><path d="M18 42 Q30 38 44 42" fill="none" stroke="#d99a26" stroke-width="2" stroke-dasharray="4 3"/>',
+dayuan:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#c8a86a" stroke="#6b4a12" stroke-width="2"/><path d="M20 24 L42 24" stroke="#a83226" stroke-width="3"/><rect x="26" y="14" width="11" height="7" rx="2" fill="#a83226" stroke="#6e2016" stroke-width="1.5"/><circle cx="49" cy="11" r="1.5" fill="#1f1811"/><path d="M43 7 Q38 12 37 17" fill="none" stroke="#6b4a12" stroke-width="3"/>',
+zixing:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#6d4a7a" stroke="#3a2745" stroke-width="2"/><path d="M43 7 Q36 10 34 18 Q40 16 44 12Z" fill="#4a2f57"/><circle cx="49" cy="11" r="1.5" fill="#f4ecd8"/><circle cx="27" cy="21" r="2.2" fill="#c9a8d8"/><circle cx="36" cy="24" r="1.7" fill="#c9a8d8"/>',
+plus:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#9a8a76" stroke="#4a3a28" stroke-width="2"/><circle cx="15" cy="11" r="8" fill="#2e7d4f" stroke="#173d28" stroke-width="1.8"/><path d="M15 6 L15 16 M10 11 L20 11" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
+minus:'<path d="M9 31 L15 18 L33 15 L43 7 L50 5 L55 11 L48 16 L46 25 L49 39 L43 39 L40 28 L24 28 L20 39 L14 39 L16 28 L9 35Z" fill="#9a8a76" stroke="#4a3a28" stroke-width="2"/><circle cx="15" cy="11" r="8" fill="#b03a2e" stroke="#5e1a12" stroke-width="1.8"/><path d="M10 11 L20 11" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'
+};
+var CARD_ART_FALLBACK='<rect x="14" y="8" width="36" height="32" rx="4" fill="none" stroke="#8a6420" stroke-width="2"/><path d="M32 13 L42 24 L32 35 L22 24Z" fill="none" stroke="#b03a2e" stroke-width="2.2"/><circle cx="32" cy="24" r="3.4" fill="#c9973f"/>';
+function cardArtSVG(type){
+  return '<svg viewBox="0 0 64 48" aria-hidden="true">'+(CARD_ART[type]||CARD_ART_FALLBACK)+'</svg>';
+}
+function cardCat(type){
+  if(EQUIP_TYPES.indexOf(type)>=0)return 'equip';
+  if(['sha','huosha','leisha','shan','tao','jiu'].indexOf(type)>=0)return 'basic';
+  return 'trick';
+}
+function suitCornerHTML(c){
+  var suit=c&&c.suit?SUIT[c.suit]:'◆';
+  var num=c&&c.num!=null?c.num:'';
+  return '<div class="corner">'+esc(num)+'<span class="suit">'+esc(suit)+'</span></div>';
+}
+function cardBannerHTML(type){
+  var name=CARD_TRAD[type]||cardName(type);
+  return '<div class="banner'+(name.length>=4?' long':'')+'">'+esc(name)+'</div>';
+}
+function cardDescHTML(type){
+  return '<div class="pcdesc">'+esc(CARD_DESC[type]||'')+'</div>';
+}
+// 统一卡面：花色点数角标 + 繁体牌名横幅 + 原创 SVG 插图 + 用途小字
+function renderCardFace(c,cls,attrs){
+  if(typeof c==='string')c={type:c};
+  c=c||{};
+  var type=c.type||'';
+  return '<div class="pcard paper cat-'+cardCat(type)+(isRed(c)?' red':'')+(cls?' '+cls:'')+'"'
+    +(attrs?' '+attrs:'')+' title="'+esc(cardName(type)+'：'+(CARD_DESC[type]||''))+'">'
+    +'<div class="pchead">'+suitCornerHTML(c)+cardBannerHTML(type)+'</div>'
+    +'<div class="pcart">'+cardArtSVG(type)+'</div>'
+    +cardDescHTML(type)+'</div>';
+}
+// 暗牌牌背（被顺/拆/反馈拿走的手牌、仁德交出的牌只亮牌背，不泄露牌面）
+function renderCardBack(cls){
+  return '<div class="pcard paper back'+(cls?' '+cls:'')+'" title="一张手牌（暗牌）">'
+    +'<div class="backemblem">牌</div></div>';
+}
+function stageCardHTML(c,cls){
+  if(!c||c.hidden)return renderCardBack(cls);
+  return renderCardFace(c,cls,'data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'"');
+}
+var STAGE_VERB={play:'打出',respond:'打出',equip:'装备',discard:'弃置',gain:'获得',give:'交出',
+  judge:'判定',show:'展示',pindian:'拼点'};
+function stageCaption(ev){
+  if(!ev)return '';
+  var who=(ev.general?ev.general+'·':'')+(ev.name||'');
+  var names=(ev.cards||[]).map(function(c){return c.hidden?'一张手牌':'【'+cardName(c.type)+'】'}).join(' ');
+  var verb=ev.label||STAGE_VERB[ev.action]||'打出';
+  var tgt=(ev.targetNames&&ev.targetNames.length)?' → '+ev.targetNames.join('、'):'';
+  return who+' '+verb+' '+names+tgt;
+}
+// 摄入服务端事件流：show 进中央区，fx 进座位飘字；seq 去重保证只展示一次。
+// 首次进入/重连：用事件流里最近几张 show 恢复当前牌面（不播动画、不补飘字）。
+function ingestStageEvents(g){
+  if(!g)return;
+  var evs=g.events||[];
+  if(!STAGE.seeded){
+    STAGE.seeded=true;
+    STAGE.items=evs.filter(function(e){return e.kind==='show'}).slice(-6);
+    STAGE.lastSeq=g.eventSeq||0;
+    STAGE.animSeq=STAGE.lastSeq;
+    return;
+  }
+  for(var i=0;i<evs.length;i++){
+    var ev=evs[i];
+    if(ev.seq<=STAGE.lastSeq)continue;
+    STAGE.lastSeq=ev.seq;
+    if(ev.kind==='show'){
+      STAGE.queue.push(ev); // 进队列逐张展示，每张保底停留，不被下一张瞬间覆盖
+    }else if(ev.kind==='fx'&&ev.seat!=null){
+      FX[ev.seat]={amount:ev.amount,nature:ev.nature,at:Date.now(),seq:ev.seq};
+      (function(seat,seq){
+        setTimeout(function(){if(FX[seat]&&FX[seat].seq===seq){delete FX[seat];render()}},1700);
+      })(ev.seat,ev.seq);
+    }
+  }
+}
+// 展示队列推进：保底停留到期才把下一张升为中央大卡；定时器到点重绘中央区。
+function pumpStageQueue(){
+  var now=Date.now();
+  while(STAGE.queue.length&&now>=STAGE.holdUntil){
+    var ev=STAGE.queue.shift();
+    STAGE.items.push(ev);
+    if(STAGE.items.length>6)STAGE.items=STAGE.items.slice(-6);
+    STAGE.holdUntil=now+stageHoldMs(ev);
+  }
+  if(STAGE.timer){clearTimeout(STAGE.timer);STAGE.timer=null}
+  if(STAGE.queue.length){
+    STAGE.timer=setTimeout(function(){
+      STAGE.timer=null;
+      if(S&&S.started&&STAGE.game)renderStage(STAGE.game);
+    },Math.max(30,STAGE.holdUntil-Date.now()));
+  }
+}
+// 轮到自己响应/操作时快进：中央立刻是最新那张牌（要响应的杀/锦囊/无懈），不让队列拖住判断。
+function fastForwardStage(){
+  while(STAGE.queue.length){
+    STAGE.items.push(STAGE.queue.shift());
+    if(STAGE.items.length>6)STAGE.items=STAGE.items.slice(-6);
+  }
+  STAGE.holdUntil=0;
+  if(STAGE.timer){clearTimeout(STAGE.timer);STAGE.timer=null}
+}
+function seatFlyVars(seat,g,mainEl){
+  // 入场动画起点：出牌者头像的实际屏幕位置（FLIP 式坐标差），牌从头像飞到中央。
+  // 自己出牌从底部自己头像飞出；找不到座位 DOM 时退回座位百分比估算。
+  var dx=0,dy=26;
+  var seatEl=seat!=null?document.querySelector('.pl[data-seat="'+seat+'"]'):null;
+  var fromEl=seatEl?(seatEl.querySelector('.genavatar')||seatEl):null;
+  if(fromEl&&mainEl){
+    var fr=fromEl.getBoundingClientRect(),mr=mainEl.getBoundingClientRect();
+    if(mr.width&&fr.width){
+      dx=Math.round((fr.left+fr.width/2)-(mr.left+mr.width/2));
+      dy=Math.round((fr.top+fr.height/2)-(mr.top+mr.height/2));
+      return '--dx:'+dx+'px;--dy:'+dy+'px;--rot:'+(dx<0?-7:7)+'deg';
+    }
+  }
+  var n=g.players.length,r=(seat-S.you+n)%n;
+  var pos=r===0?[50,96]:((SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16]);
+  dx=Math.round((pos[0]-50)*4.2);dy=Math.round((pos[1]-54)*2.6);
+  return '--dx:'+dx+'px;--dy:'+dy+'px;--rot:'+(dx<0?-7:7)+'deg';
+}
+function renderStage(g){
+  STAGE.game=g;
+  ingestStageEvents(g);
+  // 轮到自己操作/响应：快进队列，中央立刻显示要响应的那张牌
+  if(g.pending&&g.pending.actor===S.you)fastForwardStage();
+  pumpStageQueue();
+  var pool=g.pending&&g.pending.pool?g.pending.pool:null;
+  // 五谷选牌池占中央时让位给牌池（牌池本身就是中央展示）
+  $('stage').classList.toggle('hidden',!!pool);
+  if(pool)return;
+  var items=STAGE.items,main=items[items.length-1]||null;
+  var recent=items.slice(0,-1).slice(-4);
+  $('stagerecent').innerHTML=recent.map(function(ev){
+    return (ev.cards||[]).map(function(c){return stageCardHTML(c,'recent')}).join('');
+  }).join('');
+  var mainEl=$('stagemain');
+  if(!main){
+    mainEl.innerHTML='<div id="stageempty">打出的牌会展示在这里</div>';
+    mainEl.className='';
+    $('stagecap').classList.add('hidden');
+  }else{
+    mainEl.innerHTML=(main.cards||[]).map(function(c){return stageCardHTML(c,'stage')}).join('')
+      ||'<div id="stageempty"></div>';
+    var isNew=main.seq>STAGE.animSeq;
+    if(isNew){
+      // 先量出牌者头像与中央区的实际坐标差，再触发飞入（重启动画保证每张都飞）
+      mainEl.className='';
+      mainEl.setAttribute('style',seatFlyVars(main.seat,g,mainEl));
+      void mainEl.offsetWidth;
+      mainEl.className='flyin';
+      STAGE.animSeq=main.seq;
+    }else{mainEl.className='';mainEl.removeAttribute('style')}
+    var cap=$('stagecap');
+    cap.textContent=stageCaption(main);
+    cap.classList.remove('hidden');
+    // 目标座位光效：中央牌指向谁，谁的座位亮一圈
+    Array.prototype.forEach.call(document.querySelectorAll('.pl.tgtflash'),function(el){
+      el.classList.remove('tgtflash')});
+    (main.targets||[]).forEach(function(ts){
+      var tel=document.querySelector('.pl[data-seat="'+ts+'"]');
+      if(tel)tel.classList.add('tgtflash');
+    });
+  }
+  // 结算行：当前等待谁做什么（与顶部横幅互补，中央一眼看清）
+  var settle='';
+  if(g.phase==='over')settle='对局结束';
+  else if(g.pending){
+    var actor=g.players[g.pending.actor];
+    settle='等待 '+(actor?actor.generalName+'·'+actor.name:'')+'：'+(g.pending.prompt||'操作');
+  }else if(g.phase==='playing'){
+    var tp=g.players[g.turnSeat];
+    settle=(tp?tp.generalName+'·'+tp.name:'')+' 的回合 · 第 '+g.round+' 轮 · 牌堆 '+g.deckCount;
+  }
+  if(g.pending&&g.pending.actor===S.you)settle='';
+  $('stagesettle').textContent=settle;
+}
+// 回合/响应高亮：整屏边缘光晕 + 顶部横幅（箭头指向当前座位）
+function seatAngle(seat,g){
+  var n=g.players.length,r=(seat-S.you+n)%n;
+  var pos=r===0?[50,96]:((SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16]);
+  // 箭头字符 ➤ 默认指向右，按座位相对桌面中心的方向旋转
+  return Math.round(Math.atan2(pos[1]-50,pos[0]-50)*180/Math.PI);
+}
+function renderTurnHighlight(g){
+  var tb=$('turnbanner'),eg=$('edgeglow');
+  var hide=function(){tb.classList.add('hidden');eg.className=''};
+  if(g.phase!=='playing'){hide();return}
+  var html='',cls='',edge='';
+  if(g.pending){
+    var actor=g.players[g.pending.actor];
+    var an=actor?actor.generalName+'·'+actor.name:'';
+    cls='respond';
+    if(g.pending.actor===S.you){
+      edge='myrespond';
+      html='⚠ 等你响应：'+esc(g.pending.prompt||'请操作')+cdHtml(pendingDeadlineAt);
+    }else{
+      html='<span class="tarrow" style="transform:rotate('+seatAngle(g.pending.actor,g)+'deg)">➤</span>'
+        +'等待 '+esc(an)+' 响应'+cdHtml(pendingDeadlineAt);
+    }
+  }else{
+    var tp=g.players[g.turnSeat];
+    var tn=tp?tp.generalName+'·'+tp.name:'';
+    if(g.turnSeat===S.you){
+      edge='myturn';
+      html='👉 轮到你出牌';
+    }else{
+      html='<span class="tarrow" style="transform:rotate('+seatAngle(g.turnSeat,g)+'deg)">➤</span>'
+        +esc(tn)+' 的回合';
+    }
+  }
+  tb.innerHTML=html;
+  tb.className=cls;
+  eg.className=edge;
+}
+function equipCards(p){
+  var eq=(p&&p.equip)||{};
+  return Object.keys(eq).filter(function(k){return eq[k]}).map(function(k){
+    return typeof eq[k]==='string'?{type:eq[k]}:eq[k];
+  });
+}
+function judgeCards(p){
+  return ((p&&p.judge)||[]).map(function(c){return typeof c==='string'?{type:c}:c});
+}
+function chipHTML(c,kind){
+  return '<span class="chip'+(kind?' '+kind:'')+'" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')
+    +'" title="'+esc(cardName(c.type)+'：'+(CARD_DESC[c.type]||''))+'">'
+    +cardArtSVG(c.type)+esc(cardName(c.type))+'</span>';
+}
+
+// 武将原创剪影头像（按姓名确定性变体：官帽/盔缨/布巾，不仿官方立绘）
+function generalArtHTML(name,kingdom){
+  var kc=KINGDOM_COLOR[kingdom]||'#6b6259';
+  var h=0,s=String(name||'将');
+  for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;
+  var v=h%3;
+  var hat='';
+  if(v===0)hat='<path d="M22 20 Q32 8 42 20 L42 24 L22 24Z" fill="#2b2118"/><path d="M22 21 Q12 16 9 22 Q15 26 22 25 M42 21 Q52 16 55 22 Q49 26 42 25" fill="#2b2118"/>';
+  else if(v===1)hat='<path d="M21 24 Q22 10 32 9 Q42 10 43 24Z" fill="#8a94a2" stroke="#4a5560" stroke-width="1.6"/><path d="M32 9 Q36 2 44 3 Q40 9 34 11Z" fill="#b03a2e"/>';
+  else hat='<path d="M21 23 Q24 11 34 12 Q43 13 43 23 L38 19 L26 19Z" fill="'+kc+'"/><path d="M42 15 Q50 18 48 27 Q44 22 42 20Z" fill="'+kc+'"/>';
+  var beard=(v===1)?'<path d="M26 34 Q32 46 38 34 Q35 38 32 38 Q29 38 26 34Z" fill="#3a3230"/>':'';
+  return '<svg viewBox="0 0 64 56" aria-hidden="true">'
+    +'<circle cx="32" cy="26" r="21" fill="rgba(201,151,63,.28)"/>'
+    +'<circle cx="32" cy="26" r="21" fill="none" stroke="'+kc+'" stroke-width="1.6" stroke-dasharray="4 3"/>'
+    +'<path d="M12 56 Q16 42 32 41 Q48 42 52 56Z" fill="'+kc+'"/>'
+    +'<path d="M26 42 L32 50 L38 42 L35 41 L32 45 L29 41Z" fill="#f4ecd8"/>'
+    +'<circle cx="32" cy="29" r="10" fill="#e8c39a" stroke="#8a6a4a" stroke-width="1.4"/>'
+    +hat+beard
+    +'<path d="M27 29 L29.5 29 M34.5 29 L37 29" stroke="#33261a" stroke-width="1.8" stroke-linecap="round"/>'
+    +'<path d="M29 35 Q32 36.6 35 35" fill="none" stroke="#8a5a44" stroke-width="1.6" stroke-linecap="round"/>'
+    +'</svg>';
+}
+function heartsHTML(hp,maxHp){
+  var s='';
+  for(var i=0;i<(maxHp||0);i++)s+=i<hp?'❤':'🤍';
+  return s;
+}
+// 选将武将牌：势力色边框 + 姓名横幅 + 剪影 + 体力 + 技能区
+function generalCardHTML(d,id,sel){
+  d=d||{};
+  var kc=KINGDOM_COLOR[d.kingdom]||'#6b6259';
+  var skills=(d.skills||[]).map(function(sk){
+    return '<div class="genskill">【'+esc(sk.name)+'】'+(sk.lord?'<span class="badge lord">主公技</span>':'')+esc(sk.desc||'')+'</div>';
+  }).join('');
+  return '<div class="gencard paper'+(sel?' sel':'')+'" data-gen="'+esc(id)+'" data-lp="genpick:'+esc(id)+'" style="border-color:'+kc+'">'
+    +'<div class="genbanner" style="background:linear-gradient(180deg,'+kc+','+kc+'cc)">'+esc(d.name||id)
+    +(d.kingdom?' <span class="badge kingdom">'+esc(kingdomName(d.kingdom))+'</span>':'')+'</div>'
+    +'<div class="genart">'+generalArtHTML(d.name||id,d.kingdom)+'</div>'
+    +'<div class="hp">'+heartsHTML(d.hp||0,d.hp||0)+' 体力 '+(d.hp||'?')+'</div>'
+    +'<div class="genskills">'+skills+'</div></div>';
+}
+// 围桌座位坐标（百分比中心点，自己固定底部中央，其余按座位顺序左/上/右分布）
+var SEAT_POS={
+ 2:[[50,16]],
+ 3:[[86,34],[14,34]],
+ 4:[[89,52],[50,15],[11,52]],
+ 5:[[89,65],[68,16],[32,16],[11,65]],
+ 6:[[89,71],[89,27],[50,14.5],[11,27],[11,71]],
+ 7:[[89,73],[89,29],[65,15],[35,15],[11,29],[11,73]],
+ 8:[[89,74.5],[89,30],[68,16],[50,14.5],[32,16],[11,30],[11,74.5]]
+};
+function seatStyle(p,g){
+  var n=g.players.length;
+  var r=(p.seat-S.you+n)%n;
+  if(r===0)return '';
+  var pos=(SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16];
+  return 'left:'+pos[0]+'%;top:'+pos[1]+'%;';
+}
+function seatHTML(p,g){
+  var seat=S.seats[p.seat]||{};
+  var skills=skillList(p);
+  var kc=KINGDOM_COLOR[p.kingdom]||'#4a3a28';
+  var tgtIdx=selTargets.indexOf(p.seat);
+  var title=skills.map(function(sk){return '【'+sk.name+'】'+(sk.desc||'')}).join('；');
+  var fx=FX[p.seat];
+  var fxFresh=fx&&(Date.now()-fx.at<1650);
+  var cls='pl paper'+(g.turnSeat===p.seat&&g.phase==='playing'?' turn':'')
+    +(g.pending&&g.pending.actor===p.seat?' actor':'')+(p.alive?'':' dead')
+    +(p.seat===S.you?' me selfseat':'')+(tgtIdx>=0?' targetsel':'')
+    +(fxFresh?(fx.amount<0?' hurtflash':' healflash'):'');
+  var fxHTML=fxFresh?'<span class="fxfloat '+(fx.amount<0?'dmg':'heal')
+    +'" style="animation-delay:-'+((Date.now()-fx.at)/1000).toFixed(2)+'s">'
+    +(fx.amount>0?'+':'')+fx.amount+'</span>':'';
+  var roleBadge=p.roleName?'<span class="badge'+(p.role==='lord'?' lord':'')+'">'+esc(p.roleName)+'</span>':''; // 身份未明不占位，技能名优先显示
+  var stateBadges=(g.phase==='playing'&&g.pending&&g.pending.actor===p.seat
+      ?'<span class="badge actbadge">⚠响应中</span>'
+      :g.phase==='playing'&&g.turnSeat===p.seat?'<span class="badge turnbadge">▶回合中</span>':'')
+    +(p.isAI?'<span class="badge">AI</span>':seat.connected?'':'<span class="badge">掉线托管</span>')
+    +(seat.auto&&!p.isAI?'<span class="badge">托管中</span>':'')
+    +(p.chained?'<span class="badge chain">🔗横置</span>':'')
+    +(tgtIdx>=0?'<span class="badge tgt">目标'+(tgtIdx+1)+'</span>':'')
+    +(!p.alive?'<span class="badge vfail">已阵亡</span>':'');
+  var chips=equipCards(p).map(function(c){return chipHTML(c,'')}).join('')
+    +judgeCards(p).map(function(c){return chipHTML(c,'judge')}).join('')
+    +(p.marks||[]).map(function(mk){return '<span class="chip mark">'+esc(mk)+'</span>'}).join('');
+  var voice=p.isAI?'':'<span data-vseat="'+p.seat+'">'+voiceBadge(p.seat)+'</span>';
+  if(p.seat===S.you){
+    return '<div class="'+cls+'" data-seat="'+p.seat+'" data-lp="general:'+p.seat+'" title="'+esc(title)+'" style="border-color:'+kc+'">'
+      +fxHTML
+      +'<div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom)+'</div>'
+      +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')
+      +(p.kingdom?' <span class="badge kingdom">'+esc(kingdomName(p.kingdom))+'</span>':'')+'</div>'
+      +'<div class="nm">'+esc(p.name)+'（你）'+roleBadge+stateBadges+'</div></div>'
+      +'<div class="hpbox">❤'+p.hp+'/'+(p.maxHp||'?')+'<div class="hpn">🂠 手牌 '+(p.handCount||0)+'</div></div>'
+      +'<div class="chips">'+(chips||'<span class="chip">无装备/判定</span>')+'</div>'
+      +voice+'</div>';
+  }
+  return '<div class="'+cls+'" data-seat="'+p.seat+'" data-lp="general:'+p.seat+'" title="'+esc(title)+'" style="'+seatStyle(p,g)+'border-color:'+kc+'">'
+    +fxHTML
+    +'<div class="seathead"><div class="genavatar">'+generalArtHTML(p.generalName,p.kingdom)+'</div>'
+    +'<div class="seatmain"><div class="genname2">'+esc(p.generalName||'未选将')+'</div>'
+    +'<div class="nm">'+esc(p.name)+'</div></div>'
+    +'<div class="hpbox">❤'+p.hp+'/'+(p.maxHp||'?')+'</div></div>'
+    +'<div class="seatmeta"><span>🂠'+(p.handCount||0)+'</span>'
+    +'<span class="skills">'+esc(skills.map(function(sk){return sk.name}).join('·'))+'</span>'
+    +roleBadge+voice+'</div>'
+    +'<div class="chips">'+stateBadges+chips+'</div></div>';
+}
+// 全屏 + 横屏锁定（失败静默，不报错）
+function lockLandscape(){
+  try{
+    if(screen.orientation&&screen.orientation.lock){
+      var p=screen.orientation.lock('landscape');
+      if(p&&p.catch)p.catch(function(){});
+    }
+  }catch(e){}
+}
+function goFullscreen(){
+  try{
+    var el=document.documentElement;
+    var req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(req){
+      var p=req.call(el);
+      if(p&&p.then)p.then(lockLandscape).catch(function(){lockLandscape()});
+      else lockLandscape();
+    }else{
+      lockLandscape();
+      toast('当前浏览器不支持网页全屏，请手动把手机横过来');
+    }
+  }catch(e){lockLandscape()}
+}
+var voiceOpen=false;
+$('fsbtn').onclick=goFullscreen;
+$('rotateFs').onclick=goFullscreen;
+$('voicebtn').onclick=function(){
+  voiceOpen=!voiceOpen;
+  $('voicebar').classList.toggle('hidden',!voiceOpen);
+};
+$('logbtn').onclick=function(){$('logwrap').classList.toggle('hidden')};
+
+function saveSession(code,token){localStorage.setItem('sg_code',code);localStorage.setItem('sg_token',token)}
+function clearSession(){localStorage.removeItem('sg_code');localStorage.removeItem('sg_token')}
+
+function onTransportMessage(text){
+  var m=JSON.parse(text);
+  if(m.type==='state'){S=m;updateDeadlines();render();voiceReconcile();processAnnounce()}
+  else if(m.type==='error'){toast(m.error)}
+  else if(m.type==='chat'){addChat(m.from,m.text)}
+  else if(m.type==='rtc'){voiceOnSignal(m.from,m.data)}
+  else if(m.type==='voice-peer-left'){voiceClosePeer(m.seat)}
+}
+SgTransport.onMessage=onTransportMessage;
+SgTransport.onStatus=function(s){toast(s)};
+SgTransport.onOpen=function(){ if(V.joined) send({type:'voice-join'}); };
+SgTransport.onToken=function(t){ if(SgTransport.code) saveSession(SgTransport.code,t); };
+SgTransport.onClose=function(msg){ voiceCloseAllPeers(); toast(msg); clearSession(); setTimeout(function(){location.reload()},2500); };
+function connect(code,token){ /* 客人重连入口 */
+  var name=localStorage.getItem('sg_name')||'玩家';
+  SgTransport.guestJoin(code,name,token).catch(function(){toast('信令连接失败，检查网络后重试')});
+}
+function send(obj){SgTransport.send(obj)}
+function act(a){selected={};mode=null;selTargets=[];selGeneral=null;send({type:'action',action:a})}
+
+// 开房人数：5人间/6人间/7人间/8人间，记住上次选择
+var roomSize=[5,6,7,8].indexOf(+localStorage.getItem('sg_size'))>=0?+localStorage.getItem('sg_size'):8;
+function syncSizeBtns(){
+  Array.prototype.forEach.call(document.querySelectorAll('.sizebtn'),function(b){
+    b.classList.toggle('sel',+b.getAttribute('data-size')===roomSize);
+  });
+  $('create').textContent='创建'+roomSize+'人间';
+}
+Array.prototype.forEach.call(document.querySelectorAll('.sizebtn'),function(b){
+  b.onclick=function(){
+    roomSize=+b.getAttribute('data-size');
+    localStorage.setItem('sg_size',roomSize);
+    syncSizeBtns();
+  };
+});
+syncSizeBtns();
+$('create').onclick=function(){
+  var name=$('name').value.trim()||'玩家';
+  localStorage.setItem('sg_name',name);
+  toast('正在建房…');
+  SgTransport.hostCreate(name,roomSize).then(function(d){
+    clearSession(); /* 房主刷新即散局，不做恢复 */
+  }).catch(function(){toast('建房失败：信令服务器连不上，检查网络')});
+};
+$('join').onclick=function(){
+  var name=$('name').value.trim()||'玩家';
+  var code=$('joincode').value.trim();
+  if(!/^\d{6}$/.test(code))return toast('请输入6位房间号');
+  localStorage.setItem('sg_name',name);
+  toast('正在加入…');
+  SgTransport.guestJoin(code,name,null).then(function(){saveSession(code,'')})
+  .catch(function(){toast('加入失败：信令服务器连不上，检查网络')});
+};
+$('copyshare').onclick=function(){
+  if(!S)return;
+  var txt='三国杀'+S.size+'人间，房间号 '+S.code+'，打开链接输房间号加入：'+location.origin+location.pathname;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){toast('分享信息已复制，发给朋友吧')},
+      function(){toast(txt)});
+  }else toast(txt);
+};
+$('start').onclick=function(){send({type:'start'})};
+$('leave').onclick=function(){voiceLeave(true);clearSession();SgTransport.leave();location.reload()};
+$('autobtn').onclick=function(){myAuto=!myAuto;send({type:'auto',value:myAuto});render()};
+$('chatsend').onclick=function(){var v=$('chatinput').value.trim();if(v){send({type:'chat',text:v});$('chatinput').value=''}};
+['主公，我是忠臣！','反贼别藏了','内奸出来单挑','救我！求桃','打得不错','快点出牌'].forEach(function(t){
+  var b=document.createElement('button');b.textContent=t;
+  b.onclick=function(){send({type:'chat',text:t})};$('quick').appendChild(b);
+});
+function addChat(from,text){
+  var log=$('log');var d=document.createElement('div');
+  d.textContent='💬 '+from+'：'+text;d.style.color='#e8c87a';
+  log.appendChild(d);log.scrollTop=log.scrollHeight;
+}
+
+function me(){return S&&S.game?S.game.players[S.you]:null}
+function myTurn(){return S&&S.game&&S.game.phase==='playing'&&!S.game.pending&&S.game.turnSeat===S.you}
+function myPending(){return S&&S.game&&S.game.pending&&S.game.pending.actor===S.you}
+var KINGDOM={wei:'魏',shu:'蜀',wu:'吴',qun:'群',god:'神'};
+var EQUIP_TYPES=['zhuge','qinggang','cixiong','qinglong','zhangba','guanshi','fangtian','qilin','hanbing','guding','zhuque','bagua','renwang','tengjia','baiyin','plus','minus','juedai','dilu','zhuahuang','hualiu','chitu','dayuan','zixing'];
+var TARGET_CARDS={sha:[1,1],huosha:[1,1],leisha:[1,1],juedou:[1,1],chai:[1,1],shun:[1,1],huogong:[1,1],jiedao:[2,2],tiesuo:[0,2],lebusishu:[1,1],bingliang:[1,1]};
+function kingdomName(k){return KINGDOM[k]||k||''}
+function cardName(t){return CARD_NAME[t]||t||''}
+function normRange(v){if(v==null)return[0,0];if(Array.isArray(v))return[v[0]||0,v.length>1?v[1]:(v[0]||0)];return[v,v]}
+function rangeText(r){return r[0]===r[1]?(''+r[0]):(r[0]+'-'+r[1])}
+function normSeats(v){return v?v.map(Number):null}
+function skillList(p){
+  if(!p)return[];
+  if(p.skills&&p.skills.length)return p.skills.map(function(s){return typeof s==='string'?{name:s,desc:''}:s});
+  if(p.skill)return[{name:p.skill,desc:p.skillDesc||''}];
+  return[];
+}
+function judgeNames(p){return (p&&p.judge||[]).map(function(c){return cardName(typeof c==='string'?c:c.type)})}
+function equipNames(p){
+  var eq=(p&&p.equip)||{};
+  return Object.keys(eq).filter(function(k){return eq[k]}).map(function(k){
+    return cardName(typeof eq[k]==='string'?eq[k]:eq[k].type);
+  });
+}
+// 倒计时：收到状态时把 deadlineInMs 换算成本地截止时刻，本地重绘不重置
+function updateDeadlines(){
+  var g=S&&S.game;
+  selectDeadlineAt=(g&&g.phase==='select'&&g.select&&g.select.deadlineInMs!=null)?Date.now()+g.select.deadlineInMs:0;
+  pendingDeadlineAt=(g&&g.pending&&g.pending.deadlineInMs!=null)?Date.now()+g.pending.deadlineInMs:0;
+}
+function cdHtml(at){return at?' <span data-cd-at="'+at+'" style="color:#e74c3c;font-weight:700"></span>':''}
+function tickCountdown(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cd-at]'),function(el){
+    var left=Math.ceil((+el.getAttribute('data-cd-at')-Date.now())/1000);
+    el.textContent=left>0?('⏱'+left+'秒'):'⏱已超时，等待系统处理';
+  });
+}
+setInterval(tickCountdown,500);
+function pendKey(){
+  var p=S&&S.game&&S.game.pending;if(!p)return'';
+  return [p.kind,p.actor,p.prompt||'',(p.options||[]).map(function(o){return o.id}).join(',')].join('|');
+}
+
+function pruneSelection(){
+  var g=S.game,m=me();
+  if(m&&m.hand){
+    var ids={};m.hand.forEach(function(c){ids[c.id]=true});
+    Object.keys(selected).forEach(function(id){if(!ids[id])delete selected[id]});
+  }else selected={};
+  selTargets=selTargets.filter(function(seat){var p=g.players[seat];return p&&p.alive});
+  if(mode){
+    if((mode.type==='play'||mode.type==='skill')&&!myTurn()){mode=null;selTargets=[]}
+    else if(mode.type==='choose'&&(!myPending()||mode.pendKey!==pendKey())){mode=null;selTargets=[]}
+    else if(mode.type==='play'&&m&&m.hand&&!m.hand.some(function(c){return c.id===mode.cardId})){mode=null;selTargets=[]}
+  }
+  if(g.phase!=='select')selGeneral=null;
+}
+function ensureChooseMode(){
+  // choose 且无选项、只需选牌/选目标时，直接进入选择模式（点玩家/手牌即可）
+  var g=S.game;
+  if(!myPending()||g.pending.kind!=='choose'||mode)return;
+  var nc=normRange(g.pending.needCards),nt=normRange(g.pending.needTargets);
+  if((nc[1]>0||nt[1]>0)&&!(g.pending.options&&g.pending.options.length)){
+    mode={type:'choose',needC:nc,needT:nt,targetSeats:normSeats(g.pending.targetSeats),
+          hint:g.pending.prompt||'',allowSelf:true,implicit:true,pendKey:pendKey()};
+  }
+}
+function modeText(){
+  if(!mode)return'';
+  var parts=[];
+  if(mode.type==='play')parts.push('使用【'+cardName(mode.as)+'】');
+  else if(mode.type==='skill')parts.push('技能【'+mode.name+'】');
+  else if(mode.type==='choose'&&mode.desc)parts.push(mode.desc);
+  if(mode.hint)parts.push(mode.hint);
+  if(mode.needC[1]>0)parts.push('选牌 '+selCards().length+'/'+rangeText(mode.needC)+' 张（点手牌）');
+  if(mode.needT[1]>0){
+    var names=selTargets.map(function(seat,i){return (i+1)+'.'+S.game.players[seat].name}).join('、');
+    parts.push('选目标 '+selTargets.length+'/'+rangeText(mode.needT)+' 人'+(names?'：'+names:'（点桌边玩家，可再点取消）'));
+  }
+  parts.push('选好点下方「确认」');
+  return parts.join(' · ');
+}
+function renderSelect(g){
+  var wrap=$('selectwrap');
+  if(g.phase!=='select'||!g.select){wrap.classList.add('hidden');wrap.innerHTML='';return}
+  wrap.classList.remove('hidden');
+  var sel=g.select,opts=sel.options||[],picked=sel.picked||{};
+  var html='<div style="font-size:15px;font-weight:700;color:#e8c87a">🃏 选将（5 选 1）'+cdHtml(selectDeadlineAt)
+    +'<span style="font-size:12px;color:#b8a888;font-weight:400"> '
+    +(opts.length?'点一张候选武将，再点确认。超时将随机选将。'
+      :picked[S.you]?'你已选好，等待其他玩家选将…':'等待主公先选将，主公选完后你的候选会出现在这里。')
+    +'</span></div>';
+  html+='<div class="gengrid">'+opts.map(function(id){
+    return generalCardHTML((sel.generals&&sel.generals[id])||{},id,selGeneral===id);
+  }).join('')+'</div>';
+  html+='<div class="selectfoot"><div class="picked">'+g.players.map(function(p){
+    var lord=p.role==='lord';
+    return '<span class="badge'+(picked[p.seat]?' von':'')+'">'+esc(p.name)
+      +(lord?'·主公':'')+(lord&&p.generalName?'（'+esc(p.generalName)+'）':'')
+      +' '+(picked[p.seat]?'已选':'未选')+'</span>';
+  }).join(' ')+'</div>';
+  if(opts.length){
+    var chosen=selGeneral&&sel.generals?sel.generals[selGeneral]:null;
+    html+='<button id="confirmgen" class="gold"'+(selGeneral?'':' disabled')+'>'
+      +(selGeneral?'确认选将：'+esc((chosen&&chosen.name)||selGeneral):'先点一张候选武将')+'</button>';
+  }
+  html+='</div>';
+  wrap.innerHTML=html;
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-gen]'),function(el){
+    el.onclick=function(){selGeneral=el.getAttribute('data-gen');render()};
+  });
+  var cg=$('confirmgen');
+  if(cg)cg.onclick=function(){if(selGeneral)act({type:'select',generalId:selGeneral})};
+}
+function cardSelMax(){
+  if(mode&&(mode.type==='skill'||mode.type==='choose'))return mode.needC[1];
+  if(myPending()){
+    var p=S.game.pending;
+    if(p.kind==='discard')return normRange(p.needCards!=null?p.needCards:p.need)[1];
+    if(p.kind==='choose')return normRange(p.needCards)[1];
+    return 1;
+  }
+  return 99;
+}
+function handClick(id){
+  if(mode&&mode.type==='play'){mode=null;selTargets=[];selected={}}
+  if(selected[id])delete selected[id];
+  else{
+    var max=cardSelMax();
+    if(max===0)return toast('当前不需要选牌');
+    if(max===1)selected={};
+    else if(Object.keys(selected).length>=max)return toast('最多选 '+max+' 张牌');
+    selected[id]=true;
+  }
+  render();
+}
+function render(){
+  if(!S)return;
+  document.body.classList.toggle('ingame',!!S.started);
+  $('lobby').classList.add('hidden');
+  $('voicebar').classList.toggle('hidden',!!S.started&&!voiceOpen);
+  if(!S.started){
+    resetStage();
+    var eg0=$('edgeglow');if(eg0)eg0.className='';
+    $('room').classList.remove('hidden');$('game').classList.add('hidden');
+    $('roomtitle').textContent=S.size+'人间 · 已到'+S.seats.length+'人';
+    $('roomcode').textContent=S.code;
+    $('shareinfo').textContent='分享给朋友：三国杀'+S.size+'人间，房间号 '+S.code+'，打开链接输房间号加入';
+    $('seats').innerHTML=S.seats.map(function(s){
+      return '<div>'+(s.seat===S.host?'👑 ':'')+esc(s.name)+(s.seat===S.you?'（你）':'')+(s.connected?'':' · 未连接')
+        +' <span data-vseat="'+s.seat+'">'+voiceBadge(s.seat)+'</span></div>';
+    }).join('')+'<div style="color:#b8a888">'+S.size+'人间，已加入 '+S.seats.length+' / '+S.size+' 人，空位由 AI 补</div>';
+    $('start').style.display=S.you===S.host?'':'none';
+    $('waithint').textContent=S.you===S.host?'朋友进齐了就点开始，也可以直接开（AI 补满）':'等房主开始…';
+    return;
+  }
+  $('room').classList.add('hidden');$('game').classList.remove('hidden');
+  var g=S.game, m=me();
+  pruneSelection();ensureChooseMode();
+  // 横幅
+  var banner='';
+  if(g.phase==='over')banner='🏆 '+(g.winner==='lord'?'主公与忠臣获胜！':g.winner==='rebel'?'反贼获胜！':g.winner==='renegade'?'内奸获胜！':'对局结束');
+  else if(g.phase==='select'){
+    var sel=g.select||{},opts=sel.options||[],picked=sel.picked||{};
+    banner='🃏 选将阶段'+(opts.length?'：从候选里选一名武将':picked[S.you]?'：你已选好，等其他人':'：等主公先选')
+      +cdHtml(selectDeadlineAt);
+  }
+  else if(g.pending){
+    var actor=g.players[g.pending.actor];
+    var kindName={shan:'出闪',shaResp:'出杀',wuxie:'无懈可击窗口',dying:'濒死求桃',wugu:'五谷选牌',discard:'弃牌',choose:'做选择'}[g.pending.kind]||'操作';
+    banner=(g.pending.actor===S.you?'👉 轮到你：':'等待 '+esc(actor?actor.name:'')+'：')
+      +esc(g.pending.prompt||kindName)
+      +(g.pending.kind==='discard'&&g.pending.need?'（需弃 '+g.pending.need+' 张）':'')
+      +cdHtml(pendingDeadlineAt);
+    if(g.pending.kind==='wuxie'&&g.pending.trick&&g.players[g.pending.trickTarget])
+      banner+='（'+esc(cardName(g.pending.trick))+' 对 '+esc(g.players[g.pending.trickTarget].name)+'）';
+  } else banner=(g.turnSeat===S.you?'👉 你的回合，出牌吧':'等待 '+esc(g.players[g.turnSeat].name)+' 出牌')+' · 第 '+g.round+' 轮 · 牌堆 '+g.deckCount;
+  $('banner').innerHTML=banner;
+  renderSelect(g);
+  ingestStageEvents(g);
+  // 玩家（围桌座位：自己底部中央，其余按座位顺序分布左/上/右）
+  $('players').innerHTML=g.players.map(function(p){return seatHTML(p,g)}).join('');
+  $('players').classList.toggle('spotlight',g.phase==='playing');
+  renderTurnHighlight(g);
+  Array.prototype.forEach.call(document.querySelectorAll('.pl'),function(el){
+    el.onclick=function(){clickPlayer(+el.getAttribute('data-seat'))};
+  });
+  // 点玩家看技能说明
+  var info=infoSeat!=null?g.players[infoSeat]:null;
+  $('playerinfo').classList.toggle('hidden',!info);
+  if(info){
+    var isk=skillList(info);
+    $('playerinfo').innerHTML='<button class="popclose" aria-label="关闭" onclick="closePlayerInfo()">×</button><b>'+esc(info.name)+' · '+esc(info.generalName||'未选将')+'</b>'
+      +(info.kingdom?'（'+esc(kingdomName(info.kingdom))+'）':'')
+      +(info.chained?' 🔗横置':'')
+      +(judgeNames(info).length?' 判定区：'+esc(judgeNames(info).join('、')):'')
+      +((info.marks||[]).length?' 状态：'+esc(info.marks.join('、')):'')
+      +(isk.length?'<br>'+isk.map(function(sk){return '【'+esc(sk.name)+'】'+(sk.lord?'（主公技）':'')+(sk.short?'<div class="lpshort">简洁版：'+esc(sk.short)+'</div>':'')+esc(sk.desc||'')}).join('<br>'):'')
+      +'<div class="infocards">'
+      +equipCards(info).map(function(c){return '<div class="infocardwrap">'+renderCardFace(c,'mini','')+'<div>装备</div></div>'}).join('')
+      +judgeCards(info).map(function(c){return '<div class="infocardwrap">'+renderCardFace(c,'mini','')+'<div>判定区</div></div>'}).join('')
+      +'</div>';
+  }
+  // 自己信息：全部技能说明
+  if(m){
+    var msk=skillList(m);
+    $('selfinfo').innerHTML='你：'+esc(m.generalName||'选将中')
+      +(m.kingdom?'（'+esc(kingdomName(m.kingdom))+'）':'')
+      +(m.roleName?' 身份：'+esc(m.roleName):'')
+      +(m.chained?' 🔗横置':'')
+      +(judgeNames(m).length?' 判定区：'+esc(judgeNames(m).join('、')):'')
+      +((m.marks||[]).length?' 状态：'+esc(m.marks.join('、')):'')
+      +(msk.length?'<br>'+msk.map(function(sk){return '【'+esc(sk.name)+'】'+esc(sk.desc||'')}).join('<br>'):'');
+  }else $('selfinfo').textContent='';
+  // 当前选择模式提示
+  $('modebar').classList.toggle('hidden',!mode);
+  if(mode)$('modebar').textContent=modeText();
+  // 中央出牌区（当前结算大卡 + 最近序列）
+  renderStage(g);
+  // 牌池（五谷 / 通用 pool）：公开牌池所有人可见，只有当前操作者能点选
+  var pool=g.pending&&g.pending.pool?g.pending.pool:null;
+  var poolMine=pool&&g.pending.actor===S.you;
+  $('poolwrap').classList.toggle('hidden',!pool);
+  if(pool){
+    var poolActor=g.players[g.pending.actor];
+    $('poollabel').textContent=poolMine
+      ?(g.pending.kind==='wugu'?'五谷丰登，点选一张：':'点选一张牌：')
+      :('五谷丰登：等待 '+(poolActor?poolActor.generalName+'·'+poolActor.name:'')+' 选牌');
+    $('pool').innerHTML=pool.map(function(c){
+      return renderCardFace(c,'pool',(poolMine?'data-pool="'+c.id+'" ':'')
+        +'data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'"');
+    }).join('');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pool]'),function(el){
+    el.onclick=function(){
+      var id=+el.getAttribute('data-pool');
+      if(g.pending&&g.pending.kind==='choose'){
+        if(mode&&selTargets.length<mode.needT[0])return toast('先选 '+rangeText(mode.needT)+' 名目标，再点牌');
+        var a={type:'choose',cardIds:[id],targets:selTargets.slice()};
+        if(mode&&mode.option!=null)a.option=mode.option;
+        act(a);
+      }else act({type:'pick',cardId:id});
+    };
+  });
+  // 手牌
+  var hand=m&&m.hand?m.hand:[];
+  $('hand').innerHTML=hand.map(function(c){
+    return renderCardFace(c,selected[c.id]?'sel':'',
+      'data-card="'+c.id+'" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'"');
+  }).join('')||'<div class="nohand">'+(g.phase==='select'?'选将完成后发牌':'没有手牌')+'</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-card]'),function(el){
+    el.onclick=function(){handClick(+el.getAttribute('data-card'))};
+  });
+  // 说明区（文字）：模式 / pending 提示 / 选中牌用途
+  var selDesc=selCards(),desc='';
+  if(mode&&mode.type==='skill')desc='【'+mode.name+'】'+(mode.desc||'');
+  else if(mode&&mode.type==='play')desc='【'+cardName(mode.as)+'】'+(CARD_DESC[mode.as]||'');
+  else if(mode&&mode.type==='choose')desc=(g.pending&&g.pending.prompt)||mode.hint||'';
+  else if(myPending()&&g.pending.prompt)desc=g.pending.prompt;
+  else if(selDesc.length===1)desc='【'+cardName(selDesc[0].type)+'】'+(CARD_DESC[selDesc[0].type]||'');
+  else if(selDesc.length>1)desc='已选 '+selDesc.length+' 张：'+selDesc.map(function(c){return cardName(c.type)}).join('、')+'（点下方技能按钮使用，或取消重选）';
+  else desc='点选手牌，这里显示这张牌的用途；点桌边玩家看其技能与装备。'
+    +(myTurn()&&g.mySkills&&g.mySkills.length?'下方金色按钮是当前可用技能。':'');
+  $('carddesc').textContent=desc;
+  renderActions();
+  $('autobtn').textContent='托管：'+(myAuto?'开':'关');
+  // 日志（保留聊天行：简单重绘日志后聊天会消失，可接受）
+  var logEl=$('log');
+  var chatLines=Array.prototype.filter.call(logEl.children,function(d){return d.textContent.indexOf('💬')===0}).map(function(d){return d.textContent});
+  logEl.innerHTML=(g.log||[]).map(function(l){return '<div>'+esc(l)+'</div>'}).join('')
+    +chatLines.slice(-5).map(function(l){return '<div style="color:#e8c87a">'+esc(l)+'</div>'}).join('');
+  logEl.scrollTop=logEl.scrollHeight;
+  tickCountdown();
+}
+
+function selCards(){var m=me();if(!m||!m.hand)return[];return m.hand.filter(function(c){return selected[c.id]})}
+function btn(label,fn,cls){var b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
+function confirmMode(){
+  if(!mode)return toast('先选择要使用的牌或技能');
+  var sel=selCards();
+  if(sel.length<mode.needC[0]||sel.length>mode.needC[1])
+    return toast('需要选 '+rangeText(mode.needC)+' 张牌，已选 '+sel.length+' 张');
+  if(selTargets.length<mode.needT[0]||selTargets.length>mode.needT[1])
+    return toast('需要选 '+rangeText(mode.needT)+' 名目标，已选 '+selTargets.length+' 人');
+  var cardIds=sel.map(function(c){return c.id}),targets=selTargets.slice();
+  if(mode.type==='play'){
+    var a={type:'play',cardId:mode.cardId,as:mode.as,targets:targets,extra:{pick:'hand'}};
+    if(mode.cardIds)a.cardIds=mode.cardIds;
+    if(targets.length)a.target=targets[0];
+    act(a);
+  }else if(mode.type==='skill'){
+    act({type:'skill',skill:mode.skillId,cardIds:cardIds,targets:targets});
+  }else if(mode.type==='choose'){
+    var a2={type:'choose',cardIds:cardIds,targets:targets};
+    if(mode.option!=null)a2.option=mode.option;
+    act(a2);
+  }
+}
+function modeButtons(box){
+  box.appendChild(btn('确认（牌 '+selCards().length+'/'+rangeText(mode.needC)
+    +' · 目标 '+selTargets.length+'/'+rangeText(mode.needT)+'）',confirmMode,'gold'));
+  if(!mode.implicit)box.appendChild(btn('取消',function(){mode=null;selTargets=[];render()},'sec'));
+}
+function renderChooseActions(box,pend,sel){
+  var needC=normRange(pend.needCards),needT=normRange(pend.needTargets);
+  var hasNeed=needC[1]>0||needT[1]>0;
+  (pend.options||[]).forEach(function(op){
+    var b=btn(op.label||op.id,function(){
+      if(!hasNeed)act({type:'choose',option:op.id,cardIds:[],targets:[]});
+      else{
+        mode={type:'choose',option:op.id,desc:op.label||'',needC:needC,needT:needT,
+              targetSeats:normSeats(pend.targetSeats),hint:'',allowSelf:true,pendKey:pendKey()};
+        selTargets=[];render();
+      }
+    },mode&&mode.option===op.id?'gold':'sec');
+    if(op.disabled)b.disabled=true;
+    box.appendChild(b);
+  });
+  if(hasNeed){
+    if(mode)modeButtons(box);
+    else{
+      var cb=btn('先点一个选项，再选牌/目标确认',function(){toast('先点一个选项')},'sec');
+      cb.disabled=true;box.appendChild(cb);
+    }
+  }
+}
+function targetHintFor(type,r){
+  if(type==='jiedao')return '先点持刀者（有武器的人），再点被杀者，共2人，顺序别反';
+  if(type==='tiesuo')return '选0-2人横置/重置；不选人直接确认则重铸';
+  if(r[1]>1)return '可选 '+rangeText(r)+' 名目标，点玩家切换选中';
+  return '点一名目标玩家，再点确认';
+}
+function enterPlay(card,as,cardIds){
+  var m=me(),r=TARGET_CARDS[as]||[1,1],hint=targetHintFor(as,r);
+  if(['sha','huosha','leisha'].indexOf(as)>=0&&m&&m.equip&&m.equip.weapon&&m.equip.weapon.type==='fangtian'&&m.hand&&m.hand.length===1){
+    r=[1,3];hint='方天画戟：这张杀是最后一张手牌，可选1-3名目标';
+  }
+  mode={type:'play',cardId:card.id,cardIds:cardIds||null,as:as,
+        needC:[0,0],needT:r,hint:hint,allowSelf:as==='tiesuo'};
+  selTargets=[];render();
+}
+function renderActions(){
+  var box=$('actions');box.innerHTML='';
+  var g=S.game,m=me();if(!m)return;
+  if(g.phase==='over'){
+    if(S.you===S.host)box.appendChild(btn('再来一局',function(){send({type:'restart'})},'gold'));
+    return;
+  }
+  if(g.phase==='select')return;
+  var sel=selCards();
+  if(myPending()){
+    var pend=g.pending;
+    if(pend.kind==='discard'){
+      var r=normRange(pend.needCards!=null?pend.needCards:pend.need);
+      box.appendChild(btn('弃置所选（'+sel.length+'/'+rangeText(r)+'）',function(){
+        if(sel.length<r[0]||sel.length>r[1])return toast('需要弃 '+rangeText(r)+' 张牌');
+        act({type:'discard',cardIds:sel.map(function(c){return c.id})});
+      }));
+    }else if(pend.kind==='wugu'&&pend.pool){
+      // 点池中牌即可
+    }else if(pend.kind==='choose'||(pend.options&&['shan','shaResp','dying','wuxie'].indexOf(pend.kind)<0)){
+      renderChooseActions(box,pend,sel);
+    }else{
+      box.appendChild(btn('打出所选牌',function(){
+        if(sel.length!==1)return toast('先点选一张牌');
+        act({type:'respond',cardId:sel[0].id});
+      }));
+      box.appendChild(btn('放弃',function(){act({type:'pass'})},'sec'));
+    }
+    return;
+  }
+  if(!myTurn())return;
+  if(mode){modeButtons(box);return}
+  if(sel.length===1){
+    var c=sel[0];
+    if(TARGET_CARDS[c.type]){
+      box.appendChild(btn('使用【'+cardName(c.type)+'】',function(){enterPlay(c,c.type)}));
+      if(c.type==='sha'&&m.equip&&m.equip.weapon&&m.equip.weapon.type==='zhuque')
+        box.appendChild(btn('朱雀羽扇当火杀',function(){enterPlay(c,'huosha')},'gold'));
+    }else if(['tao','jiu','nanman','wanjian','taoyuan','wugu','wuzhong','shandian'].indexOf(c.type)>=0){
+      box.appendChild(btn('使用【'+cardName(c.type)+'】',function(){
+        act({type:'play',cardId:c.id,as:c.type,targets:[]});
+      }));
+    }else if(EQUIP_TYPES.indexOf(c.type)>=0){
+      box.appendChild(btn('装备【'+cardName(c.type)+'】',function(){
+        act({type:'play',cardId:c.id,as:c.type,targets:[]});
+      }));
+    }
+  }
+  if(sel.length===2&&m.equip&&m.equip.weapon&&m.equip.weapon.type==='zhangba'){
+    box.appendChild(btn('丈八蛇矛：两张牌当杀',function(){
+      enterPlay(sel[0],'sha',sel.map(function(x){return x.id}));
+    },'gold'));
+  }
+  (g.mySkills||[]).forEach(function(sk){
+    var b=btn('技能·'+sk.name,function(){
+      mode={type:'skill',skillId:sk.id,name:sk.name,desc:sk.desc||'',
+            needC:normRange(sk.needCards),needT:normRange(sk.needTargets),
+            hint:sk.hint||'',allowSelf:true};
+      selTargets=[];
+      if(mode.needC[1]===0)selected={};
+      render();
+    },'gold');
+    b.title=sk.desc||'';
+    box.appendChild(b);
+  });
+  box.appendChild(btn('结束回合',function(){act({type:'endPlay'})},'sec'));
+}
+function clickPlayer(seat){
+  if(mode&&mode.needT&&mode.needT[1]>0){
+    var p=S.game.players[seat];
+    if(!p||!p.alive)return toast('该角色已阵亡');
+    if(mode.targetSeats&&mode.targetSeats.indexOf(seat)<0)return toast('这个人不在可选目标里');
+    if(seat===S.you&&!mode.allowSelf)return toast('不能选自己');
+    var i=selTargets.indexOf(seat);
+    if(i>=0)selTargets.splice(i,1);
+    else if(selTargets.length>=mode.needT[1]){
+      if(mode.needT[1]===1)selTargets=[seat];
+      else return toast('最多选 '+mode.needT[1]+' 名目标');
+    }else selTargets.push(seat);
+    render();return;
+  }
+  if(myPending()&&S.game.pending.kind==='choose'&&normRange(S.game.pending.needTargets)[1]>0)
+    return toast('先点下方选项，再选目标');
+  infoSeat=(infoSeat===seat?null:seat);
+  render();
+}
+
+// ================= 出牌语音播报（预录低沉男声，只念牌名） =================
+// 事件流来自服务端（seq 单调递增），按 seq 去重，每事件只播一次；用途说明只走文字。
+// 只播牌名，不播谁出的；音频走 /voice/ 路由按需加载并缓存，加载失败才用 speechSynthesis 兜底。
+var ANN={on:localStorage.getItem('sg_announce')!=='0',lastSeq:0,prevStarted:null,queue:[],speaking:false,unlocked:false,audio:null,cache:{}};
+function announceClipOf(ev){
+  if(!ev)return null;
+  if(ev.kind==='card')return {key:'card:'+ev.card,text:CARD_NAME[ev.card]||ev.card};
+  if(ev.kind==='dying')return {key:'phrase:濒死求桃',text:'濒死求桃'};
+  if(ev.kind==='death')return {key:'phrase:阵亡',text:'阵亡'};
+  if(ev.kind==='win')return {key:'phrase:'+(ev.text||''),text:ev.text||''};
+  return null;
+}
+function zhVoice(){
+  if(!window.speechSynthesis)return null;
+  var vs=speechSynthesis.getVoices();
+  for(var i=0;i<vs.length;i++)if(/^zh/i.test(vs[i].lang))return vs[i];
+  return null;
+}
+function speakFallback(text,done){
+  if(!window.speechSynthesis||!text){done();return}
+  var u=new SpeechSynthesisUtterance(text);
+  u.lang='zh-CN';u.rate=1.15;u.volume=0.9;
+  var v=zhVoice();if(v)u.voice=v;
+  u.onend=u.onerror=done;
+  speechSynthesis.speak(u);
+}
+function speakNext(){
+  if(ANN.speaking||!ANN.queue.length)return;
+  var item=ANN.queue.shift();
+  ANN.speaking=true;
+  var done=function(){ANN.speaking=false;ANN.audio=null;speakNext()};
+  var a=ANN.cache[item.key];
+  if(!a){a=new Audio('voice/'+item.key.replace(':','_')+'.mp3');a.preload='auto';ANN.cache[item.key]=a}
+  ANN.audio=a;
+  try{a.currentTime=0}catch(e){}
+  a.onended=done;
+  a.onerror=function(){speakFallback(item.text,done)};
+  var p=a.play();
+  if(p&&p.catch)p.catch(function(){speakFallback(item.text,done)});
+}
+function speakClip(item){
+  if(!ANN.on||!item||!item.text)return;
+  // 连续出牌不叠音：积压超过一句时打断旧的，只播最新
+  if(ANN.speaking&&ANN.queue.length>=1){
+    ANN.queue=[];
+    if(ANN.audio){try{ANN.audio.pause()}catch(e){}}
+    if(window.speechSynthesis)speechSynthesis.cancel();
+    ANN.speaking=false;
+  }
+  ANN.queue.push(item);speakNext();
+}
+function processAnnounce(){
+  if(!S)return;
+  if(!S.started){ANN.prevStarted=false;ANN.lastSeq=0;return}
+  if(ANN.prevStarted===null){ // 页面中途打开/重连进已开始的对局：不补播历史
+    ANN.prevStarted=true;ANN.lastSeq=(S.game&&S.game.eventSeq)||0;return;
+  }
+  ANN.prevStarted=true;
+  var evs=(S.game&&S.game.events)||[];
+  for(var i=0;i<evs.length;i++){
+    if(evs[i].seq>ANN.lastSeq){ANN.lastSeq=evs[i].seq;speakClip(announceClipOf(evs[i]))}
+  }
+}
+function announceUI(){$('announcebtn').textContent=ANN.on?'🔊 播报：开':'🔇 播报：关'}
+$('announcebtn').onclick=function(){
+  ANN.on=!ANN.on;
+  localStorage.setItem('sg_announce',ANN.on?'1':'0');
+  if(!ANN.on){ANN.queue=[];ANN.speaking=false;if(ANN.audio)try{ANN.audio.pause()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel()}
+  if(ANN.on)speakClip({key:'phrase:播报已开启',text:'播报已开启'});
+  announceUI();
+};
+// 首次点击解锁音频（移动浏览器要求用户手势）
+document.addEventListener('click',function(){
+  if(ANN.unlocked)return;
+  ANN.unlocked=true;
+  if(window.speechSynthesis)speechSynthesis.getVoices();
+});
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=function(){zhVoice()};
+announceUI();
+
+// ---------- 长按显示简介（武将技能 / 牌用途） ----------
+// 长按约450ms触发，松手关闭；触发后抑制随后的 click，避免误出牌/误选目标。
+// 桌面鼠标长按同样有效，右键直接弹出（点任意处关闭）。弹窗不暂停响应倒计时。
+var LP={timer:null,fired:false,sticky:false,suppressUntil:0,startX:0,startY:0};
+function lpGeneralHTML(name,kingdom,hp,maxHp,skills,extra){
+  return '<div class="lptitle">'+esc(name||'武将')
+    +(kingdom?' <span class="badge kingdom">'+esc(kingdomName(kingdom))+'</span>':'')+'</div>'
+    +'<div class="lpsub">体力 '+(hp!=null?hp+'/'+(maxHp||hp):'?')+(extra?' · '+esc(extra):'')+'</div>'
+    +((skills&&skills.length)?skills.map(function(sk){
+        return '<div class="lpskill">【'+esc(sk.name)+'】'+(sk.lord?'<span class="badge lord">主公技</span>':'')
+          +(sk.short?'<div class="lpshort"><span class="tag">简洁版</span>'+esc(sk.short)+'</div>':'')
+          +esc(sk.desc||'')+'</div>';
+      }).join(''):'<div class="lpskill">暂无技能说明</div>')
+    +'<div class="lphint">松手关闭</div>';
+}
+function lpShow(html){
+  $('lpinner').innerHTML=html;
+  $('lppopup').classList.remove('hidden');
+}
+function lpHide(){
+  $('lppopup').classList.add('hidden');
+  LP.sticky=false;
+}
+function closePlayerInfo(){infoSeat=null;var el=$('playerinfo');if(el)el.classList.add('hidden')}
+function lpContent(spec){
+  if(!S||!S.game)return null;
+  var g=S.game,parts=spec.split(':');
+  if(parts[0]==='general'){
+    var p=g.players[+parts[1]];
+    if(!p)return null;
+    return lpGeneralHTML(p.generalName,p.kingdom,p.hp,p.maxHp,skillList(p),
+      p.name+(p.seat===S.you?'（你）':'')+(p.roleName?' · 身份：'+p.roleName:''));
+  }
+  if(parts[0]==='genpick'){
+    var d=g.select&&g.select.generals?g.select.generals[parts[1]]:null;
+    if(!d)return null;
+    return lpGeneralHTML(d.name,d.kingdom,d.hp,d.hp,d.skills,'选将候选');
+  }
+  if(parts[0]==='card'){
+    var f=(parts[1]||'').split('|');
+    var c={type:f[0],suit:f[1]||null,num:f[2]?+f[2]:null};
+    if(!CARD_NAME[c.type])return null;
+    return '<div class="lpcardwrap">'+renderCardFace(c,'stage','')
+      +'<div class="lpdesc"><div class="lptitle">【'+esc(cardName(c.type))+'】</div>'
+      +'<div>'+esc(CARD_DESC[c.type]||'')+'</div></div></div>'
+      +'<div class="lphint">松手关闭</div>';
+  }
+  return null;
+}
+function lpFire(spec){
+  var html=lpContent(spec);
+  if(!html)return;
+  LP.fired=true;
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+  lpShow(html);
+}
+document.addEventListener('pointerdown',function(e){
+  if(LP.sticky){lpHide();LP.suppressUntil=Date.now()+400;return}
+  var el=e.target.closest?e.target.closest('[data-lp]'):null;
+  if(!el)return;
+  LP.fired=false;LP.startX=e.clientX;LP.startY=e.clientY;
+  var spec=el.getAttribute('data-lp');
+  clearTimeout(LP.timer);
+  LP.timer=setTimeout(function(){lpFire(spec)},450);
+},true);
+function lpCancel(){
+  clearTimeout(LP.timer);
+  if(LP.fired&&!LP.sticky){
+    lpHide();
+    LP.suppressUntil=Date.now()+320; // 抑制松手后的 click，防误出牌/误选
+  }
+  LP.fired=false;
+}
+document.addEventListener('pointerup',lpCancel,true);
+document.addEventListener('pointercancel',lpCancel,true);
+document.addEventListener('pointermove',function(e){
+  if(Math.abs(e.clientX-LP.startX)>14||Math.abs(e.clientY-LP.startY)>14)clearTimeout(LP.timer);
+},true);
+document.addEventListener('contextmenu',function(e){
+  var el=e.target.closest?e.target.closest('[data-lp]'):null;
+  if(!el)return;
+  e.preventDefault();
+  clearTimeout(LP.timer);
+  LP.sticky=true;
+  lpFire(el.getAttribute('data-lp'));
+},true);
+document.addEventListener('click',function(e){
+  if(Date.now()<LP.suppressUntil){e.preventDefault();e.stopPropagation()}
+},true);
+(function(){var b=$('lpclose');if(b){b.addEventListener('pointerdown',function(e){e.stopPropagation()},true);b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();lpHide();LP.suppressUntil=Date.now()+320})}})();
+
+// ================= 房间语音（WebRTC mesh 全互联，音频 P2P 直连） =================
+// 信令走房间 WebSocket 由服务器点对点转发；约定座位号小的一方发起 offer，避免 glare。
+// 默认不加入语音、不开麦，必须点按钮授权麦克风。AI 座位不参与。
+var V={joined:false,micOn:false,stream:null,peers:{},pendingIce:{},muteAll:false,
+       ctx:null,localAnalyser:null,lastJoinSent:0,speaking:{},levelTimer:null};
+var ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
+                 {urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.qq.com:3478'}];
+
+function voiceBadge(seat){
+  if(!S||!S.seats[seat])return '';
+  var s=S.seats[seat];
+  if(s.isAI)return '';
+  if(seat===S.you){
+    if(!V.joined)return '<span class="badge">🔇</span>';
+    if(V.speaking[seat])return '<span class="badge von">🎤说话</span>';
+    if(V.micOn)return '<span class="badge von">🎤</span>';
+    return '<span class="badge von">'+(V.stream?'🔇闭麦':'🎧只听')+'</span>';
+  }
+  if(!s.voice)return '<span class="badge">🔇</span>';
+  var p=V.peers[seat];
+  if(p&&p.failed)return '<span class="badge vfail">⚠语音</span>';
+  if(V.speaking[seat])return '<span class="badge von">🎤说话</span>';
+  return '<span class="badge von">🎤</span>';
+}
+function voiceRefreshBadges(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-vseat]'),function(el){
+    el.innerHTML=voiceBadge(+el.getAttribute('data-vseat'));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.pl[data-seat]'),function(el){
+    el.classList.toggle('speaking',!!V.speaking[+el.getAttribute('data-seat')]);
+  });
+}
+function voiceStatus(t){$('voicestatus').textContent=t}
+function voiceUI(){
+  $('micbtn').textContent=!V.joined?'🎤 开麦加入语音':(V.micOn?'🔇 闭麦':'🎤 开麦');
+  $('listenbtn').textContent=V.joined?'退出语音':'🎧 只听不说';
+  $('muteallbtn').textContent=V.muteAll?'🔊 取消全部静音':'🔇 全部静音';
+  voiceRefreshBadges();
+}
+function voiceEnsureCtx(){
+  // iOS Safari：AudioContext 必须在用户手势里创建/resume
+  try{
+    if(!V.ctx)V.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    if(V.ctx.state==='suspended')V.ctx.resume();
+  }catch(e){}
+}
+function voiceAnalyser(stream){
+  voiceEnsureCtx();
+  if(!V.ctx)return null;
+  try{
+    var src=V.ctx.createMediaStreamSource(stream);
+    var an=V.ctx.createAnalyser();an.fftSize=512;src.connect(an);
+    return an;
+  }catch(e){return null}
+}
+async function voiceGetMic(){
+  if(V.stream)return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    voiceStatus('当前浏览器不支持麦克风，或页面不是 HTTPS 打开的（语音必须用 HTTPS 链接）。');
+    toast('语音需要 HTTPS 打开链接');return false;
+  }
+  try{
+    V.stream=await navigator.mediaDevices.getUserMedia(
+      {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    V.localAnalyser=voiceAnalyser(V.stream);
+    return true;
+  }catch(e){
+    var msg='麦克风打开失败，请检查浏览器权限后重试。';
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))
+      msg='麦克风权限被拒绝：请在浏览器地址栏/网站设置里允许本站使用麦克风，再点「开麦」。也可以先「只听不说」。';
+    else if(e&&e.name==='NotFoundError')msg='没找到可用麦克风，可以先「只听不说」。';
+    voiceStatus(msg);toast('麦克风没打开');return false;
+  }
+}
+async function voiceJoin(withMic){
+  voiceEnsureCtx();
+  if(withMic&&!(await voiceGetMic()))return;
+  V.joined=true;V.micOn=!!(withMic&&V.stream);
+  if(V.stream)V.stream.getAudioTracks().forEach(function(t){t.enabled=V.micOn});
+  V.lastJoinSent=Date.now();
+  send({type:'voice-join'});
+  voiceStatus(withMic?'已加入语音并开麦，其他人点开麦后就能互相听见。':'已加入语音（只听），点「开麦」可以说话。');
+  voiceUI();voiceReconcile();voiceStartLevels();
+}
+function voiceLeave(){
+  if(V.joined)send({type:'voice-leave'});
+  V.joined=false;V.micOn=false;
+  voiceCloseAllPeers();
+  if(V.stream){V.stream.getTracks().forEach(function(t){t.stop()});V.stream=null;V.localAnalyser=null}
+  voiceStatus('已退出语音。点「开麦加入语音」重新加入。');
+  voiceUI();
+}
+$('micbtn').onclick=async function(){
+  voiceEnsureCtx();
+  if(!V.joined)return voiceJoin(true);
+  if(V.micOn){
+    V.micOn=false;
+    if(V.stream)V.stream.getAudioTracks().forEach(function(t){t.enabled=false});
+    voiceStatus('已闭麦（还能听见别人），点「开麦」继续说。');voiceUI();return;
+  }
+  if(!V.stream){ // 只听状态下开麦：拿到麦克风后与所有人重建连接带上音轨
+    if(!(await voiceGetMic()))return;
+    V.micOn=true;voiceRebuildAll();
+  }else{
+    V.micOn=true;
+    V.stream.getAudioTracks().forEach(function(t){t.enabled=true});
+  }
+  voiceStatus('已开麦。');voiceUI();
+};
+$('listenbtn').onclick=function(){
+  voiceEnsureCtx();
+  if(!V.joined)voiceJoin(false);else voiceLeave();
+};
+$('muteallbtn').onclick=function(){
+  V.muteAll=!V.muteAll;
+  Object.keys(V.peers).forEach(function(k){if(V.peers[k].audio)V.peers[k].audio.muted=V.muteAll});
+  voiceStatus(V.muteAll?'已全部静音：听不到任何人的声音（你说话别人还能听见）。':'已取消全部静音。');
+  voiceUI();
+};
+function voiceReconcile(){
+  if(!V.joined||!S)return;
+  var my=S.seats[S.you];
+  if(my&&!my.voice&&Date.now()-V.lastJoinSent>1000){
+    V.lastJoinSent=Date.now();send({type:'voice-join'}); // 服务器重置过（如再来一局/重连）则自动重join
+  }
+  S.seats.forEach(function(s){
+    if(s.seat===S.you||s.isAI)return;
+    if(s.voice&&s.connected){
+      if(!V.peers[s.seat]&&S.you<s.seat)voiceOffer(s.seat); // 座位号小的一方发起
+    }else if(V.peers[s.seat])voiceClosePeer(s.seat);
+  });
+}
+function voiceNewPeer(seat){
+  var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+  var peer={pc:pc,iceQueue:(V.pendingIce[seat]||[]),failed:false,retries:0,audio:null,analyser:null};
+  delete V.pendingIce[seat];
+  V.peers[seat]=peer;
+  if(V.stream)V.stream.getTracks().forEach(function(t){pc.addTrack(t,V.stream)});
+  else pc.addTransceiver('audio',{direction:'recvonly'});
+  pc.onicecandidate=function(e){
+    if(e.candidate)send({type:'rtc',to:seat,data:{kind:'ice',
+      candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate}});
+  };
+  pc.ontrack=function(e){
+    var stream=e.streams&&e.streams[0];if(!stream)return;
+    var a=peer.audio;
+    if(!a){a=document.createElement('audio');a.autoplay=true;a.setAttribute('playsinline','');
+      $('voiceaudios').appendChild(a);peer.audio=a}
+    a.srcObject=stream;a.muted=V.muteAll;
+    var p=a.play(); // iOS 需要手势：被拒时提示点一下开麦按钮
+    if(p&&p.catch)p.catch(function(){voiceStatus('浏览器拦了自动播放，点一下「开麦/闭麦」按钮就能听见语音。')});
+    peer.analyser=voiceAnalyser(stream);
+  };
+  pc.oniceconnectionstatechange=function(){
+    var st=pc.iceConnectionState;
+    if(st==='connected'||st==='completed'){peer.failed=false;peer.retries=0;voiceRefreshBadges()}
+    else if(st==='failed'){
+      peer.failed=true;voiceRefreshBadges();
+      if(S&&S.you<seat&&peer.retries<2){ // 发起方 ICE restart 重试
+        peer.retries++;
+        try{pc.restartIce()}catch(e){}
+        voiceMakeOffer(seat);
+      }else voiceStatus('和某位玩家的语音没连上（可能是网络 NAT 限制），游戏本身不受影响。');
+    }else if(st==='disconnected'){
+      setTimeout(function(){
+        if(V.peers[seat]===peer&&pc.iceConnectionState==='disconnected'){
+          peer.failed=true;voiceRefreshBadges();
+        }
+      },5000);
+    }
+  };
+  return peer;
+}
+async function voiceMakeOffer(seat){
+  var peer=V.peers[seat];if(!peer)return;
+  try{
+    var offer=await peer.pc.createOffer();
+    await peer.pc.setLocalDescription(offer);
+    send({type:'rtc',to:seat,data:{kind:'offer',sdp:peer.pc.localDescription}});
+  }catch(e){}
+}
+function voiceOffer(seat){voiceNewPeer(seat);voiceMakeOffer(seat)}
+function voiceRebuildAll(){
+  Object.keys(V.peers).map(Number).forEach(function(seat){
+    if(S&&S.you<seat){voiceClosePeer(seat);voiceOffer(seat)}
+    else send({type:'rtc',to:seat,data:{kind:'renego'}}); // 请对方（座位号小）重建并 offer
+  });
+  voiceReconcile();
+}
+async function voiceFlushIce(peer){
+  var q=peer.iceQueue;peer.iceQueue=[];
+  for(var i=0;i<q.length;i++){try{await peer.pc.addIceCandidate(q[i])}catch(e){}}
+}
+async function voiceOnSignal(from,data){
+  if(!V.joined||!data)return;
+  try{
+    if(data.kind==='renego'){
+      voiceClosePeer(from);
+      if(S&&S.you<from)voiceOffer(from);
+    }else if(data.kind==='offer'){
+      voiceClosePeer(from); // 对方重建连接（如只听转开麦）时用新 pc 应答
+      var peer=voiceNewPeer(from);
+      await peer.pc.setRemoteDescription(data.sdp);
+      await voiceFlushIce(peer);
+      var ans=await peer.pc.createAnswer();
+      await peer.pc.setLocalDescription(ans);
+      send({type:'rtc',to:from,data:{kind:'answer',sdp:peer.pc.localDescription}});
+    }else if(data.kind==='answer'){
+      var p2=V.peers[from];
+      if(p2){await p2.pc.setRemoteDescription(data.sdp);await voiceFlushIce(p2)}
+    }else if(data.kind==='ice'){
+      var p3=V.peers[from];
+      if(p3&&p3.pc.remoteDescription){try{await p3.pc.addIceCandidate(data.candidate)}catch(e){}}
+      else if(p3)p3.iceQueue.push(data.candidate);
+      else (V.pendingIce[from]=V.pendingIce[from]||[]).push(data.candidate);
+    }
+  }catch(e){}
+}
+function voiceClosePeer(seat){
+  var peer=V.peers[seat];if(!peer)return;
+  delete V.peers[seat];V.speaking[seat]=false;
+  try{peer.pc.onicecandidate=null;peer.pc.ontrack=null;peer.pc.close()}catch(e){}
+  if(peer.audio){peer.audio.srcObject=null;peer.audio.remove()}
+  voiceRefreshBadges();
+}
+function voiceCloseAllPeers(){
+  Object.keys(V.peers).map(Number).forEach(voiceClosePeer);
+  V.pendingIce={};
+}
+function voiceLevel(an){
+  if(!an)return 0;
+  var buf=new Uint8Array(an.fftSize);
+  an.getByteTimeDomainData(buf);
+  var sum=0;
+  for(var i=0;i<buf.length;i++){var d=(buf[i]-128)/128;sum+=d*d}
+  return Math.sqrt(sum/buf.length);
+}
+function voiceStartLevels(){
+  if(V.levelTimer)return;
+  V.levelTimer=setInterval(function(){
+    if(!V.joined||!S)return;
+    var changed=false;
+    var mine=V.micOn&&voiceLevel(V.localAnalyser)>0.02;
+    if(!!V.speaking[S.you]!==!!mine){V.speaking[S.you]=mine;changed=true}
+    Object.keys(V.peers).forEach(function(k){
+      var on=voiceLevel(V.peers[k].analyser)>0.02;
+      if(!!V.speaking[k]!==!!on){V.speaking[k]=on;changed=true}
+    });
+    if(changed)voiceRefreshBadges();
+  },250);
+}
+window.addEventListener('beforeunload',function(){if(V.joined)send({type:'voice-leave'})});
+
+// 断线重连恢复
+var savedName=localStorage.getItem('sg_name');if(savedName)$('name').value=savedName;
+var sc=localStorage.getItem('sg_code'),st2=localStorage.getItem('sg_token');
+if(sc)connect(sc,st2||null);
+</script></body></html>
