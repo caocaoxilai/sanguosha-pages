@@ -369,8 +369,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script src="js/mqtt.js"></script>
-<script src="js/transport.js"></script>
+<script>window.SG_VERSION='2026-12-29.2';</script>
+<script src="js/mqtt.js?v=2026-12-29.2"></script>
+<script src="js/transport.js?v=2026-12-29.2"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -876,13 +877,24 @@ function onTransportMessage(text){
   else if(m.type==='voice-peer-left'){voiceClosePeer(m.seat)}
 }
 SgTransport.onMessage=onTransportMessage;
-SgTransport.onStatus=function(s){toast(s)};
-SgTransport.onOpen=function(){ if(V.joined) send({type:'voice-join'}); };
+SgTransport.onStatus=function(s){toast(s); if(joining)$('join').textContent=s};
+SgTransport.onOpen=function(){ joining=false; if(V.joined) send({type:'voice-join'}); };
 SgTransport.onToken=function(t){ if(SgTransport.code) saveSession(SgTransport.code,t); };
-SgTransport.onClose=function(msg){ voiceCloseAllPeers(); toast(msg); clearSession(); setTimeout(function(){location.reload()},2500); };
+SgTransport.onClose=function(msg){
+  voiceCloseAllPeers(); toast(msg); clearSession();
+  if(S){ setTimeout(function(){location.reload()},2500); }
+  else { joining=false; resetJoinBtn(); } /* 还没进房：恢复按钮可重试，不刷新 */
+};
+var joining=false;
+function resetJoinBtn(){var b=$('join');b.disabled=false;b.textContent='加入房间'}
 function connect(code,token){ /* 客人重连入口 */
   var name=localStorage.getItem('sg_name')||'玩家';
-  SgTransport.guestJoin(code,name,token).catch(function(){toast('信令连接失败，检查网络后重试')});
+  joining=true;
+  $('join').disabled=true; $('join').textContent='正在重连房间 '+code+'…';
+  SgTransport.guestJoin(code,name,token).catch(function(e){
+    joining=false; resetJoinBtn(); clearSession();
+    toast((e&&e.message)||'信令连接失败，检查网络后重试');
+  });
 }
 function send(obj){SgTransport.send(obj)}
 function act(a){selected={};mode=null;selTargets=[];selGeneral=null;send({type:'action',action:a})}
@@ -904,21 +916,32 @@ Array.prototype.forEach.call(document.querySelectorAll('.sizebtn'),function(b){
 });
 syncSizeBtns();
 $('create').onclick=function(){
+  if($('create').disabled)return;
   var name=$('name').value.trim()||'玩家';
   localStorage.setItem('sg_name',name);
+  $('create').disabled=true; $('create').textContent='正在建房…';
   toast('正在建房…');
   SgTransport.hostCreate(name,roomSize).then(function(d){
     clearSession(); /* 房主刷新即散局，不做恢复 */
-  }).catch(function(){toast('建房失败：信令服务器连不上，检查网络')});
+  }).catch(function(){
+    $('create').disabled=false; syncSizeBtns();
+    toast('建房失败：信令服务器连不上，检查网络');
+  });
 };
 $('join').onclick=function(){
+  if(joining||$('join').disabled)return; /* 连点不重复加入 */
   var name=$('name').value.trim()||'玩家';
   var code=$('joincode').value.trim();
   if(!/^\d{6}$/.test(code))return toast('请输入6位房间号');
   localStorage.setItem('sg_name',name);
+  joining=true;
+  $('join').disabled=true; $('join').textContent='正在连接房主…';
   toast('正在加入…');
-  SgTransport.guestJoin(code,name,null).then(function(){saveSession(code,'')})
-  .catch(function(){toast('加入失败：信令服务器连不上，检查网络')});
+  SgTransport.guestJoin(code,name,null).then(function(){saveSession(code,localStorage.getItem('sg_token_'+code)||'')})
+  .catch(function(e){
+    joining=false; resetJoinBtn();
+    toast((e&&e.message)||'加入失败：信令服务器连不上，检查网络后重试');
+  });
 };
 $('copyshare').onclick=function(){
   if(!S)return;

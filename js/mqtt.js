@@ -29,6 +29,7 @@
   function MqttClient() {
     this.ws = null; this.handlers = {}; this.connected = false;
     this.onclose = null; this._buf = new Uint8Array(0); this._ping = null;
+    this._nextId = 1; this._subWaiters = {};
   }
   // opts: {clientId, willTopic, willPayload}
   MqttClient.prototype.connect = function (url, opts) {
@@ -64,6 +65,10 @@
             var payload = new TextDecoder().decode(body.slice(2 + tlen));
             var hs = self.handlers[topic] || [];
             hs.forEach(function (h) { try { h(payload, topic); } catch (e) {} });
+          } else if (type === 9) { // SUBACK
+            var pid = (body[0] << 8) | body[1];
+            var w = self._subWaiters[pid];
+            if (w) { delete self._subWaiters[pid]; w(); }
           }
         });
       };
@@ -92,14 +97,22 @@
       cb(type, body);
     }
   };
+  // 返回 Promise，SUBACK 到达后 resolve（2 秒无确认也 resolve，不阻塞信令）
   MqttClient.prototype.subscribe = function (topic, handler) {
     (this.handlers[topic] = this.handlers[topic] || []).push(handler);
-    var body = concat([new Uint8Array([0, 1]), encStr(topic), new Uint8Array([0])]);
-    this.ws.send(packet(0x82, body));
+    var id = this._nextId = (this._nextId % 65535) + 1;
+    var body = concat([new Uint8Array([(id >> 8) & 255, id & 255]), encStr(topic), new Uint8Array([0])]);
+    try { this.ws.send(packet(0x82, body)); } catch (e) {}
+    var self = this;
+    return new Promise(function (resolve) {
+      self._subWaiters[id] = resolve;
+      setTimeout(function () { if (self._subWaiters[id]) { delete self._subWaiters[id]; resolve(); } }, 2000);
+    });
   };
   MqttClient.prototype.publish = function (topic, payload, retain) {
+    if (!this.ws || this.ws.readyState !== 1) return;
     var body = concat([encStr(topic), new TextEncoder().encode(payload)]);
-    this.ws.send(packet(retain ? 0x31 : 0x30, body));
+    try { this.ws.send(packet(retain ? 0x31 : 0x30, body)); } catch (e) {}
   };
   MqttClient.prototype.close = function () {
     if (this._ping) clearInterval(this._ping);
