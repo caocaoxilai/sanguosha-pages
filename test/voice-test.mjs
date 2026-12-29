@@ -50,7 +50,7 @@ for (const [p,n] of [[g1,'朋友1'],[g2,'朋友2']]) {
   await p.waitForFunction(()=>window.S&&S.code,null,{timeout:30000});
 }
 assert(true,'三人进房 '+code);
-assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.6','版本 2026-12-29.6');
+assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.7','版本 2026-12-29.7');
 
 // 房主先开麦，客人后开麦加入
 for (const p of [host,g1,g2]) {
@@ -86,5 +86,11 @@ await g1.click('#micbtn');
 assert(await g1.evaluate(()=>!V.micOn&&V.stream.getAudioTracks().every(t=>!t.enabled)),'朋友1 闭麦只关自己');
 assert(await g1.evaluate(()=>Object.values(V.peers).every(peer=>!peer.audio.muted)),'朋友1 闭麦后仍能听别人');
 
+// 诊断面板：展开后有每位连接状态
+await host.evaluate(()=>{document.querySelector('#voicediag').open=true});
+await host.waitForFunction(()=>document.querySelector('#voicediagbody').textContent.includes('座位1'),null,{timeout:10000});
+assert(true,'语音诊断面板显示连接状态');
+const diag=await host.evaluate(()=>document.querySelector('#voicediagbody').textContent);
+console.log(diag);
 await browser.close(); server.close();
 console.log('VOICE TEST PASS');

@@ -8,22 +8,67 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.6';
+  var VERSION = '2026-12-29.7';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt'
   ];
-  var ICE = global.__SG_ICE || [
-    { urls: 'stun:stun.qq.com:3478' },
-    { urls: 'stun:stun.miwifi.com:3478' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    { urls: 'stun:stun.l.google.com:19302' },
-    // 免费公共 TURN 中继：移动网络严格 NAT 下直连建不起来时兜底（语音尤其需要）
-    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-  ];
+  // TURN：openrelay 静态凭据 openrelayproject 已失效（官方现要求注册 API key），
+  // 改用官方仍公开的 staticauth 共享密钥时限凭据：username=过期时间戳:标签，
+  // credential=base64(HMAC-SHA1(secret, username))，浏览器端现算（同步 SHA1 实现）。
+  function sha1Bytes(msg) {
+    var ml = msg.length, words = [];
+    for (var i = 0; i < ml; i++) words[i >> 2] |= msg[i] << (24 - (i % 4) * 8);
+    words[ml >> 2] |= 0x80 << (24 - (ml % 4) * 8);
+    words[((ml + 8 >> 6) + 1) * 16 - 1] = ml * 8;
+    var h = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0], w = new Array(80);
+    function rol(x, n) { return (x << n) | (x >>> (32 - n)); }
+    for (var b = 0; b < words.length; b += 16) {
+      for (var j = 0; j < 16; j++) w[j] = words[b + j] | 0;
+      for (j = 16; j < 80; j++) w[j] = rol(w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16], 1);
+      var a = h[0], c = h[1], d = h[2], e = h[3], f = h[4];
+      for (j = 0; j < 80; j++) {
+        var k = j < 20 ? 0x5A827999 : j < 40 ? 0x6ED9EBA1 : j < 60 ? 0x8F1BBCDC : 0xCA62C1D6;
+        var fn = j < 20 ? (c & d) | (~c & e) : j < 40 ? c ^ d ^ e : j < 60 ? (c & d) | (c & e) | (d & e) : c ^ d ^ e;
+        var tmp = (rol(a, 5) + fn + f + k + w[j]) | 0;
+        f = e; e = d; d = rol(c, 30); c = a; a = tmp;
+      }
+      h[0] = (h[0] + a) | 0; h[1] = (h[1] + c) | 0; h[2] = (h[2] + d) | 0; h[3] = (h[3] + e) | 0; h[4] = (h[4] + f) | 0;
+    }
+    var out = [];
+    h.forEach(function (x) { out.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255); });
+    return out;
+  }
+  function hmacSha1B64(keyStr, msgStr) {
+    var enc = function (s) { return Array.from(new TextEncoder().encode(s)); };
+    var key = enc(keyStr);
+    if (key.length > 64) key = sha1Bytes(key);
+    while (key.length < 64) key.push(0);
+    var ipad = key.map(function (x) { return x ^ 0x36; });
+    var opad = key.map(function (x) { return x ^ 0x5c; });
+    var digest = sha1Bytes(opad.concat(sha1Bytes(ipad.concat(enc(msgStr)))));
+    return btoa(String.fromCharCode.apply(null, digest));
+  }
+  function turnCred() {
+    var user = (Math.floor(Date.now() / 1000) + 86400) + ':sanguosha';
+    return { username: user, credential: hmacSha1B64('openrelayprojectsecret', user) };
+  }
+  function iceServers() {
+    if (global.__SG_ICE) return global.__SG_ICE;
+    var tc = turnCred();
+    return [
+      { urls: 'stun:stun.qq.com:3478' },
+      { urls: 'stun:stun.miwifi.com:3478' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'turn:staticauth.openrelay.metered.ca:80', username: tc.username, credential: tc.credential },
+      { urls: 'turn:staticauth.openrelay.metered.ca:443', username: tc.username, credential: tc.credential },
+      { urls: 'turn:staticauth.openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential },
+      { urls: 'turns:staticauth.openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential }
+    ];
+  }
+  global.__SG_ICE_SERVERS = iceServers;
   var TICK_MS = 1500;           // 信令重发周期
   var JOIN_DEADLINE_MS = 40000; // 首次加入总超时
   var RELAY_AFTER_MS = global.__SG_RELAY_MS || 7000; // 直连未通切中继
@@ -42,7 +87,7 @@
     if (!cid) { cid = 'g' + rand(8); store('sg_cid', cid); }
     return cid;
   }
-  function pcConfig() { return { iceServers: ICE, iceCandidatePoolSize: 4 }; }
+  function pcConfig() { return { iceServers: iceServers(), iceCandidatePoolSize: 4 }; }
   function connectBroker(url, opts) {
     var c = new global.SgMqtt();
     return c.connect(url, opts).then(function () { return { mqtt: c, broker: url }; });

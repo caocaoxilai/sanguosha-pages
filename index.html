@@ -314,7 +314,8 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
     <button id="muteallbtn" class="sec">🔇 静音所有人（只我听不见）</button>
   </div>
   <div id="voicestatus">默认不开麦。点「开麦加入语音」浏览器会请求麦克风权限；「静音所有人」只是你自己听不见别人，不会关任何人的麦。</div>
-  <div id="voiceaudios" class="hidden"></div>
+  <div id="voiceaudios" style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden"></div>
+  <details id="voicediag" style="margin-top:6px;font-size:12px;color:#b8a888"><summary>语音诊断（没声音时展开截图发我）</summary><div id="voicediagbody" style="white-space:pre-wrap;line-height:1.6;margin-top:4px">未加入语音</div></details>
 </div>
 
 <div id="room" class="hidden">
@@ -378,9 +379,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.6';</script>
-<script src="js/mqtt.js?v=2026-12-29.6"></script>
-<script src="js/transport.js?v=2026-12-29.6"></script>
+<script>window.SG_VERSION='2026-12-29.7';</script>
+<script src="js/mqtt.js?v=2026-12-29.7"></script>
+<script src="js/transport.js?v=2026-12-29.7"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -1614,11 +1615,8 @@ var V={joined:false,micOn:false,stream:null,peers:{},pendingIce:{},muteAll:false
        ctx:null,localAnalyser:null,lastJoinSent:0,speaking:{},levelTimer:null};
 // 国内 STUN 优先 + 免费公共 TURN 中继兜底：语音没有 MQTT 中继可用，
 // 移动网络严格 NAT 下只靠 STUN 直连经常建不起来（房主/客人互听不到的主因）。
-var ICE_SERVERS=[{urls:'stun:stun.qq.com:3478'},{urls:'stun:stun.miwifi.com:3478'},
-                 {urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},
-                 {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
-                 {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
-                 {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}];
+// 与 transport.js 共用同一份 ICE 配置（含 staticauth 时限 TURN 凭据，现算现用）
+var ICE_SERVERS=window.__SG_ICE_SERVERS?window.__SG_ICE_SERVERS():[{urls:'stun:stun.qq.com:3478'}];
 
 
 // 远端语音统一播放：音量 0.8（整体降 20%）、同步全部静音；
@@ -1818,6 +1816,9 @@ function voiceNewPeer(seat){
     if(!a){a=document.createElement('audio');a.autoplay=true;a.setAttribute('playsinline','');
       $('voiceaudios').appendChild(a);peer.audio=a}
     if(a.srcObject!==stream)a.srcObject=stream;
+    peer.hasRemote=true;peer.remoteMuted=!!e.track.muted;
+    e.track.onunmute=function(){peer.remoteMuted=false;voicePlayAudio(a)};
+    e.track.onmute=function(){peer.remoteMuted=true};
     voicePlayAudio(a); // 音量0.8+静音同步+被拒时下一次手势重试
     // 不再把远端流挂 WebAudio 分析器：部分安卓 Chrome 上这样会让 audio 元素静音。
     // 说话指示改用 getStats 的 audioLevel（见 voiceStartLevels）。
@@ -1938,7 +1939,32 @@ function voiceStartLevels(){
       }
     });
     if(changed)voiceRefreshBadges();
+    voiceDiagTick();
   },250);
+}
+
+var _diagAt=0;
+function voiceDiagTick(){
+  var el=$('voicediagbody');if(!el)return;
+  var now=Date.now();if(now-_diagAt<1000)return;_diagAt=now;
+  if(!V.joined){el.textContent='未加入语音';return}
+  var mic=V.stream?V.stream.getAudioTracks().map(function(t){return t.enabled?'开':'关'}).join(','):'无';
+  var lines=['我: 座位'+(S?S.you:'?')+' 麦克风'+mic+' 静音所有人:'+(V.muteAll?'是':'否')];
+  Object.keys(V.peers).forEach(function(k){
+    var p=V.peers[k],a=p.audio;
+    lines.push('座位'+k+': 连接'+p.pc.iceConnectionState+'/'+p.pc.connectionState+
+      ' 远端音轨'+(p.hasRemote?(p.remoteMuted?'(muted)':'有'):'无')+
+      ' 播放'+(a?(a.paused?'暂停/被拦':'播放中')+(a.muted?'/已静音':''):'无元素')+
+      ' 通道'+(p.candType||'?')+' 电平'+(p.level||0).toFixed(3));
+    if(p.pc.getStats&&!p._candBusy){p._candBusy=true;
+      p.pc.getStats().then(function(st){p._candBusy=false;var pair=null,cands={};
+        st.forEach(function(r){if(r.type==='candidate-pair'&&(r.selected||r.nominated)&&r.state==='succeeded')pair=r;
+          if(r.type==='local-candidate'||r.type==='remote-candidate')cands[r.id]=r.candidateType});
+        if(pair)p.candType=(cands[pair.localCandidateId]||'?')+'-'+(cands[pair.remoteCandidateId]||'?');
+      }).catch(function(){p._candBusy=false})}
+  });
+  if(!Object.keys(V.peers).length)lines.push('暂无语音连接（等其他人加入语音）');
+  el.textContent=lines.join('\n');
 }
 window.addEventListener('beforeunload',function(){if(V.joined)send({type:'voice-leave'})});
 
