@@ -232,6 +232,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 .quick button{padding:5px 9px;font-size:12px;background:#4a3a28}
 #chatbar{display:flex;gap:6px}#chatbar input{margin:0;flex:1;min-width:0}
 #leave{flex:0 0 auto}
+#loghead{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+#logclose{width:42px;height:42px;flex:0 0 auto;border-radius:50%;background:#c0392b;color:#fff;font-size:22px;font-weight:800;line-height:1;padding:0;border:2px solid #e8c87a}
+#loghead .logtitle{font-size:15px;font-weight:800;color:#e8c87a}
 /* 竖屏旋转提示 */
 #rotateTip{display:none}
 @media (orientation:portrait) and (max-width:900px){
@@ -534,6 +537,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
     </div>
   </div>
   <div id="logwrap" class="hidden">
+    <div id="loghead"><button id="logclose" aria-label="关闭日志">×</button><span class="logtitle">日志</span></div>
     <div id="selfinfo"></div>
     <div id="log"></div>
     <div class="quick" id="quick"></div>
@@ -543,9 +547,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.10';</script>
-<script src="js/mqtt.js?v=2026-12-29.10"></script>
-<script src="js/transport.js?v=2026-12-29.10"></script>
+<script>window.SG_VERSION='2026-12-29.11';</script>
+<script src="js/mqtt.js?v=2026-12-29.11"></script>
+<script src="js/transport.js?v=2026-12-29.11"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -1126,6 +1130,13 @@ $('voicebtn').onclick=function(){
   $('voicebar').classList.toggle('hidden',!voiceOpen);
 };
 $('logbtn').onclick=function(){$('logwrap').classList.toggle('hidden')};
+$('logclose').onclick=function(){$('logwrap').classList.add('hidden')};
+document.addEventListener('click',function(e){
+  var lw=$('logwrap');
+  if(lw.classList.contains('hidden'))return;
+  if(lw.contains(e.target)||e.target===$('logbtn')||$('logbtn').contains(e.target))return;
+  lw.classList.add('hidden');
+});
 
 function saveSession(code,token){localStorage.setItem('sg_code',code);localStorage.setItem('sg_token',token)}
 function clearSession(){localStorage.removeItem('sg_code');localStorage.removeItem('sg_token')}
