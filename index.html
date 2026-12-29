@@ -352,6 +352,86 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  .pl{width:68px;height:96px}.pl.selfseat{width:164px;left:132px}
  #warreport{display:none}
 }
+
+/* ---------- v.10 间距调整：自己卡移底栏、座位/牌堆/手牌避让 ---------- */
+#bottombar{flex-basis:122px;padding:6px 8px 10px}
+#selfslot{flex:0 0 192px;min-width:0;display:flex}
+#selfslot:empty{display:none}
+.pl.selfseat{position:relative;left:auto;top:auto;transform:none;width:100%;height:100%;
+ display:grid;grid-template-columns:54px minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+ column-gap:6px;align-items:start;padding:5px 7px 5px 5px}
+.pl.selfseat.turn,.pl.selfseat.actor,.pl.selfseat.targetsel{transform:scale(1.03)}
+.pl.selfseat .genavatar{grid-row:1/3;width:54px;height:100%;min-height:64px}
+.pl.selfseat .seatmain{padding:1px 0 0;min-width:0}
+.pl.selfseat .genname2{font-size:15px}
+.pl.selfseat .nm{white-space:normal;line-height:1.35}
+.pl.selfseat .hpbox{text-align:right}
+.pl.selfseat .chips{grid-column:2/4;align-self:end;flex-wrap:wrap;white-space:normal;overflow:hidden;max-height:34px}
+.pl.selfseat [data-vseat]{position:absolute;right:5px;bottom:4px}
+#hand{padding:14px 6px 8px;align-items:flex-start}
+#piles{left:20%;top:40%}
+#piles.poolopen{display:none}
+.pl .chips{bottom:57px;max-height:24px;gap:2px}
+.pl .seatmeta{bottom:38px;font-size:9.5px}
+.pl .seatmain{padding:12px 5px 4px}
+.pl .nm{font-size:9.5px;line-height:1.25}
+.pl .badge{font-size:9px;padding:0 3px}
+@media (orientation:landscape) and (max-height:430px){
+ #bottombar{flex-basis:118px}
+ .pl{width:72px;height:94px}
+ .pl.selfseat{width:100%;height:100%}
+ #selfslot{flex-basis:184px}
+ #hand{padding-top:13px}
+ .pcard{width:63px;height:83px}
+}
+@media (orientation:landscape) and (max-height:380px){
+ #topbar{flex-basis:32px}
+ #bottombar{flex-basis:112px;padding-bottom:8px}
+ .pl{width:66px;height:76px}
+ #selfslot{flex-basis:176px}
+ .pl.selfseat{grid-template-columns:48px minmax(0,1fr) auto}
+ .pl.selfseat .genavatar{width:48px;min-height:56px}
+ #hand{padding-top:12px}
+ .pcard{width:59px;height:78px}.pcard.pool{width:62px;height:81px}
+ .pl .chips{bottom:52px}
+ .pl .seatmeta{bottom:35px}
+}
+@media (orientation:landscape) and (max-height:320px){
+ #topbar{flex-basis:30px}
+ #bottombar{flex-basis:94px;padding:4px 6px 7px}
+ .pl{width:54px;height:54px}
+ #selfslot{flex-basis:148px}
+ .pl.selfseat{grid-template-columns:38px minmax(0,1fr) auto;padding:3px 5px 3px 3px}
+ .pl.selfseat .genavatar{width:38px;min-height:44px}
+ .pl.selfseat .genname2{font-size:12px}
+ .pl .genname2{font-size:11px}
+ .pl .chips{display:none}
+ .pl .seatmeta{bottom:30px;font-size:8.5px}
+ #hand{padding-top:9px}
+ .pcard{width:50px;height:66px}.pcard.pool{width:54px;height:70px}
+ #actioncol{flex-basis:150px}
+ #piles{left:19%;top:36%}
+ .pile .pcard{width:32px;height:43px}
+ .pl.turn{transform:translate(-50%,-50%) scale(1.03)}
+ .pl.actor{transform:translate(-50%,-50%) scale(1.04)}
+}
+
+#piles{left:17.5%;top:25%;flex-direction:column;gap:5px;align-items:center}
+.pile .pcard{width:36px;height:48px}
+#warreport{left:34%;right:auto;top:auto;bottom:5px;width:190px;max-height:46px}
+.pl.selfseat .hpbox{white-space:nowrap;font-size:10.5px}
+.pl.selfseat .nm{font-size:9.5px}
+@media (orientation:landscape) and (max-height:380px){
+ #warreport{width:176px;max-height:42px}
+ .pile .pcard{width:33px;height:44px}
+}
+@media (orientation:landscape) and (max-height:320px){
+ #piles{left:16.5%;top:22%}
+ .pile .pcard{width:28px;height:37px}
+ .pile{font-size:9px}
+ #warreport{left:33%;width:158px;max-height:36px;font-size:9px}
+ .pl.selfseat .badge.kingdom,.pl.selfseat .hpn{display:none}
+}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -446,6 +526,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
   </div>
   <div id="selectwrap" class="hidden"></div>
   <div id="bottombar">
+    <div id="selfslot"></div>
     <div id="hand"></div>
     <div id="actioncol">
       <div id="carddesc"></div>
@@ -462,9 +543,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.9';</script>
-<script src="js/mqtt.js?v=2026-12-29.9"></script>
-<script src="js/transport.js?v=2026-12-29.9"></script>
+<script>window.SG_VERSION='2026-12-29.10';</script>
+<script src="js/mqtt.js?v=2026-12-29.10"></script>
+<script src="js/transport.js?v=2026-12-29.10"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -774,6 +855,7 @@ function renderStage(g){
   if(g.pending&&g.pending.actor===S.you)settle='';
   $('stagesettle').textContent=settle;
   var piles=$('piles');
+  if(piles)piles.classList.toggle('poolopen',!!pool);
   if(piles){
     var dt=g.discardTop;
     piles.innerHTML='<div class="pile">'+renderCardBack('')+'牌堆 '+(g.deckCount||0)+'</div>'
@@ -884,10 +966,10 @@ var SEAT_POS={
  2:[[50,23]],
  3:[[90,40],[10,40]],
  4:[[91,56],[50,22],[9,56]],
- 5:[[91,60],[68,22],[32,22],[9,60]],
- 6:[[91,72],[91,34],[50,21],[9,34],[9,72]],
- 7:[[91,73],[91,35],[66,22],[34,22],[9,35],[9,73]],
- 8:[[91,74],[91,36],[69,22],[50,20],[31,22],[9,36],[9,74]]
+ 5:[[91,54],[68,23],[32,23],[9,54]],
+ 6:[[91,70],[91,28],[50,21],[9,28],[9,70]],
+ 7:[[91,70],[91,28],[66,22],[34,22],[9,28],[9,70]],
+ 8:[[91,70],[91,28],[69,22],[50,20],[31,22],[9,28],[9,70]]
 };
 function seatStyle(p,g){
   var n=g.players.length;
@@ -1327,7 +1409,9 @@ function render(){
   renderSelect(g);
   ingestStageEvents(g);
   // 玩家（围桌座位：自己底部中央，其余按座位顺序分布左/上/右）
-  $('players').innerHTML=g.players.map(function(p){return seatHTML(p,g)}).join('');
+  $('players').innerHTML=g.players.filter(function(p){return p.seat!==S.you}).map(function(p){return seatHTML(p,g)}).join('');
+  var selfP=g.players[S.you];
+  $('selfslot').innerHTML=selfP?seatHTML(selfP,g):'';
   $('players').classList.toggle('spotlight',g.phase==='playing');
   renderChainLinks();requestAnimationFrame(renderChainLinks);
   renderTurnHighlight(g);
