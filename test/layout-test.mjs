@@ -63,6 +63,25 @@ for (const vp of [{ width: 800, height: 360 }, { width: 640, height: 288 }]) {
         handTopGap: handCards.length ? Math.round(Math.min(...handCards.map(c => c.t)) - rect(document.querySelector('#bottombar')).t) : null,
         pilesText: piles.textContent, pilesVisible: getComputedStyle(piles).display !== 'none' && pr.w > 0,
         poolOpen: !document.querySelector('#poolwrap').classList.contains('hidden'),
+        wr: (() => { const w=document.querySelector('#warreport'); if(!w||w.classList.contains('hidden'))return null;
+          const r=rect(w), tb=rect(document.querySelector('#table'));
+          const before=w.classList.contains('open'); w.click(); const opened=w.classList.contains('open'); w.click();
+          return {l:Math.round(r.l-tb.l),t:Math.round(r.t-tb.t),opened,toggledBack:w.classList.contains('open')===before}; })(),
+        pilesBelowWr: (() => { const w=document.querySelector('#warreport'); if(!w||w.classList.contains('hidden'))return null;
+          return Math.round(pr.t-rect(w).b); })(),
+        avatarOverlaps: (() => { const avs=[...document.querySelectorAll('.pl:not(.selfseat) .genavatar')].map(rect); const o=[];
+          for(let i=0;i<avs.length;i++)for(let j=i+1;j<avs.length;j++){const a=avs[i],b=avs[j];
+            const ox=Math.min(a.r,b.r)-Math.max(a.l,b.l),oy=Math.min(a.b,b.b)-Math.max(a.t,b.t);
+            if(ox>2&&oy>2)o.push(i+'x'+j+':'+Math.round(ox)+'x'+Math.round(oy));} return o; })(),
+        hpVertical: (() => { const seats=[...document.querySelectorAll('.pl')]; let ok=0,total=0;const bad=[];
+          for(const el of seats){const dots=[...el.querySelectorAll('.hpdot')]; if(dots.length<2)continue; total++;
+            const rs=dots.map(rect); const vert=rs.every((r,i)=>i===0||r.t>=rs[i-1].b-3);
+            const av=el.querySelector('.genavatar'), hb=el.querySelector('.hpbox');
+            const left=av&&hb&&rect(hb).r<=rect(av).l+2;
+            if(vert&&left)ok++;else bad.push(el.dataset.seat+':v'+vert+' hb'+Math.round(rect(hb).r)+' av'+Math.round(rect(av).l));} return {ok,total,bad}; })(),
+        selClip: (() => { const c=document.querySelector('#hand .pcard'); if(!c)return null;
+          c.classList.add('sel'); const r=rect(c), hb=rect(document.querySelector('#bottombar'));
+          const v=Math.round(r.t-hb.t); c.classList.remove('sel'); return v; })(),
         pilesInTable: pr.t >= rect(document.querySelector('#table')).t && pr.b <= rect(document.querySelector('#table')).b + 1,
       };
     });
@@ -72,6 +91,11 @@ for (const vp of [{ width: 800, height: 360 }, { width: 640, height: 288 }]) {
     assert(info.selfInBottom, '自己卡在底栏');
     if (info.handBottomGap != null) assert(info.handBottomGap >= 4, '手牌底部留边 ' + info.handBottomGap + 'px');
     assert((info.poolOpen || (info.pilesVisible && info.pilesInTable)) && info.pilesText.includes('牌堆'), '牌堆计数完整可见(五谷时让位牌池)');
+    if (info.wr) assert(info.wr.l<=12 && info.wr.t<=12 && info.wr.opened && info.wr.toggledBack, '战报左上角可点开收起 '+JSON.stringify(info.wr));
+    if (info.pilesBelowWr!=null && !info.poolOpen) assert(info.pilesBelowWr>=-2 && info.pilesBelowWr<=14, '牌堆在战报正下方 gap='+info.pilesBelowWr);
+    assert(info.avatarOverlaps.length===0, size+'人武将图无重叠 '+info.avatarOverlaps.join(','));
+    assert(info.hpVertical.total>0 && info.hpVertical.ok===info.hpVertical.total, size+'人竖排体力点在图左侧 '+JSON.stringify(info.hpVertical));
+    if (info.selClip!=null) assert(info.selClip>=-1, '选中手牌顶部不被裁切 offset='+info.selClip);
     await page.screenshot({ path: join(ROOT, 'test', 'layout-' + size + 'p-' + vp.width + '.png') });
     await ctx.close();
   }

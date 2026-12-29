@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.18) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.19) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -50,7 +50,7 @@ button:disabled{opacity:.45}
  box-shadow:inset 0 0 0 2px rgba(255,250,230,.55),inset 0 0 14px rgba(140,100,50,.35),0 2px 6px rgba(0,0,0,.55)}
 .pcard{position:relative;flex:0 0 auto;width:68px;height:90px;padding:3px;display:flex;flex-direction:column;cursor:pointer;transition:transform .13s ease,box-shadow .13s ease;user-select:none;-webkit-user-select:none}
 .pcard:before{content:"";position:absolute;inset:3px;border:1px solid rgba(96,68,34,.55);border-radius:6px;pointer-events:none}
-.pcard.sel{transform:translateY(-10px) scale(1.08);border-color:#b03a2e;box-shadow:0 0 0 2px #e8c87a,0 8px 16px rgba(0,0,0,.6);z-index:3}
+.pcard.sel{transform:translateY(-10px) scale(1.04);border-color:#b03a2e;box-shadow:0 0 0 2px #e8c87a,0 8px 16px rgba(0,0,0,.6);z-index:3}
 .pcard.pool{width:70px;height:92px}
 .pcard.mini{width:54px;height:72px;cursor:default}
 .pchead{display:flex;align-items:flex-start;gap:2px;position:relative;z-index:1}
@@ -100,13 +100,13 @@ body.targeting #center,body.targeting #center *,body.targeting #chainlayer{point
 .pl.chainedseat{box-shadow:0 0 0 3px #9b59b6,0 0 16px rgba(155,89,182,.9)}
 .pl{position:absolute;width:112px;height:68px;transform:translate(-50%,-50%);padding:3px 5px;font-size:11px;cursor:pointer;overflow:hidden;z-index:2}
 .pl.turn{box-shadow:0 0 0 3px #ffd94d,0 0 22px #ffd94dcc;z-index:7;
- transform:translate(-50%,-50%) scale(1.09);animation:turnPulse 1.1s ease-in-out infinite alternate}
+ transform:translate(-50%,-50%) scale(1.05);animation:turnPulse 1.1s ease-in-out infinite alternate}
 .pl.selfseat.turn{transform:translate(-50%,-50%) scale(1.04)}
 @keyframes turnPulse{from{box-shadow:0 0 0 3px #ffd94d,0 0 12px #ffd94d88}
  to{box-shadow:0 0 0 4px #ffe98a,0 0 30px #ffd94dee}}
 .pl.actor{box-shadow:0 0 0 3px #ff4b3e,0 0 24px #ff4b3ecc;z-index:8;
  transform:translate(-50%,-50%) scale(1.1);animation:actorPulse .55s ease-in-out infinite alternate}
-.pl.selfseat.actor{transform:translate(-50%,-50%) scale(1.05)}
+.pl.selfseat.actor{transform:translate(-50%,-50%) scale(1.02)}
 /* 非当前操作者座位相对变暗，突出轮到谁 */
 #players.spotlight .pl:not(.turn):not(.actor){filter:brightness(.68) saturate(.8)}
 #players.spotlight .pl.dead{filter:grayscale(.8) brightness(.6)}
@@ -285,7 +285,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-30.18) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-30.19) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -573,7 +573,7 @@ body.ingame #voicebar{right:calc(8px + var(--sar));top:calc(44px + var(--sat))}
 @keyframes fxNum{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}
  22%{opacity:1;transform:translate(-50%,-70%) scale(1.45)}
  45%{transform:translate(-50%,-95%) scale(1.15)}
- 100%{opacity:0;transform:translate(-50%,-165%) scale(1.05)}}
+ 100%{opacity:0;transform:translate(-50%,-165%) scale(1.02)}}
 /* 受击：座位抖动+红闪（transform 需保留座位居中平移） */
 .pl.hurtshake{animation:hurtShake .5s ease-out}
 .pl.selfseat.hurtshake{animation:hurtShakeSelf .5s ease-out}
@@ -606,7 +606,7 @@ body.ingame #voicebar{right:calc(8px + var(--sar));top:calc(44px + var(--sat))}
  padding:8px 18px;border-radius:999px;border:2px solid #ff8a7a;box-shadow:0 6px 20px rgba(0,0,0,.55);
  display:none;white-space:nowrap;max-width:94vw}
 #dyingtip.on{display:block;animation:dyingTip .85s ease-in-out infinite alternate}
-@keyframes dyingTip{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.06)}}
+@keyframes dyingTip{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.03)}}
 /* 阵亡灰化倒下 + 身份翻开 */
 .pl.justdied{animation:deathFall 1.1s ease-out forwards}
 .pl.selfseat.justdied{animation:deathFallSelf 1.1s ease-out forwards}
@@ -667,17 +667,17 @@ body:not(.fx-off) .pl.selfseat.turn{animation:flameTurnSelf .5s ease-in-out infi
  box-shadow:0 0 0 4px #ff6a2a,0 0 26px rgba(255,110,40,1),0 0 52px rgba(255,50,20,.75)}
 body:not(.fx-off) .pl.selfseat.actor{animation:flameActorSelf .55s ease-in-out infinite alternate}
 @keyframes flameTurn{
- from{transform:translate(-50%,-50%) scale(1.05);
+ from{transform:translate(-50%,-50%) scale(1.02);
   box-shadow:0 0 0 3px #ff5a2a,0 0 14px rgba(255,90,40,.75),0 0 26px rgba(255,40,20,.45),
    inset 0 0 0 2px rgba(255,150,60,.55)}
- to{transform:translate(-50%,-50%) scale(1.08);
+ to{transform:translate(-50%,-50%) scale(1.04);
   box-shadow:0 0 0 3px #ffb03a,0 0 24px rgba(255,130,40,1),0 0 44px rgba(255,60,20,.75),
    inset 0 0 0 2px rgba(255,190,90,.85)}}
 @keyframes flameActor{
- from{transform:translate(-50%,-50%) scale(1.06);
+ from{transform:translate(-50%,-50%) scale(1.03);
   box-shadow:0 0 0 3px #6a7cff,0 0 14px rgba(100,110,255,.8),0 0 26px rgba(150,80,255,.5),
    inset 0 0 0 2px rgba(150,160,255,.55)}
- to{transform:translate(-50%,-50%) scale(1.09);
+ to{transform:translate(-50%,-50%) scale(1.05);
   box-shadow:0 0 0 3px #b07aff,0 0 24px rgba(140,100,255,1),0 0 44px rgba(180,80,255,.8),
    inset 0 0 0 2px rgba(200,170,255,.9)}}
 @keyframes flameTurnSelf{
@@ -756,6 +756,54 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  #hand .pcard.sel{transform:translateY(-16px) scale(1.13) rotate(0deg)!important}
  #actions button{min-height:36px;padding:6px 12px;font-size:13px}
 }
+
+/* ---------- v.19 战报左上角可点开 / 牌堆在其下 / 选中手牌完整可见 ---------- */
+#warreport{left:7px;right:auto;top:7px;bottom:auto;width:auto;max-width:210px;max-height:none;
+ pointer-events:auto;cursor:pointer;z-index:15;padding:3px 9px;border-radius:999px;display:block}
+#warreport .wrhead{display:flex;align-items:center;gap:5px;font-size:10.5px;color:#e8c87a;font-weight:800;white-space:nowrap}
+#warreport .wrbody{display:none;margin-top:3px;max-height:118px;overflow-y:auto;min-width:150px}
+#warreport.open{border-radius:10px;background:rgba(16,11,7,.92)}
+#warreport.open .wrbody{display:block}
+#piles{left:7px;top:36px;transform:none;flex-direction:row;gap:7px;z-index:14;align-items:flex-start}
+.pile{display:flex;align-items:center;gap:3px;background:rgba(16,11,7,.72);border:1px solid rgba(201,151,63,.5);border-radius:999px;padding:2px 7px 2px 3px}.pile .pcard{width:17px;height:23px;margin:0}
+.pile{font-size:9.5px;line-height:1.2}
+#bottombar{position:relative;z-index:30;flex-basis:132px}
+#hand{padding-top:30px;overflow-y:visible}
+#hand .pcard.sel{transform:translateY(-18px) scale(1.12) rotate(0deg)!important;z-index:8;position:relative}
+@media (orientation:landscape) and (max-height:430px){
+ #bottombar{flex-basis:122px}
+ #hand{padding-top:28px}
+ #hand .pcard.sel{transform:translateY(-16px) scale(1.11) rotate(0deg)!important}
+ #piles{top:34px}.pile .pcard{width:25px;height:34px}
+}
+@media (orientation:landscape) and (max-height:380px) and (max-width:760px){
+ #bottombar{flex-basis:110px}
+ #hand{padding-top:26px}
+ #hand .pcard.sel{transform:translateY(-14px) scale(1.10) rotate(0deg)!important}
+}
+@media (orientation:landscape) and (max-height:320px){
+  #hand{padding-top:22px}
+ #hand .pcard.sel{transform:translateY(-12px) scale(1.11) rotate(0deg)!important}
+ #warreport{max-width:170px}#piles{top:32px}.pile .pcard{width:22px;height:30px}
+}
+@media (orientation:landscape) and (max-width:760px){
+ #warreport{display:block;max-width:150px}
+}
+.pl.turn{transform:translate(-50%,-50%) scale(1.03)}
+.pl.actor{transform:translate(-50%,-50%) scale(1.04)}
+
+/* 竖排体力点：武将牌左侧，绿点满血/暗点掉血，不遮图 */
+.hpdots{display:flex;flex-direction:column;gap:1.5px;align-items:center}
+.hpdot{font-size:8px;line-height:1;letter-spacing:0;color:#3ddc5a;text-shadow:0 0 4px rgba(61,220,90,.8)}
+.hpdot.off{color:#4a4a4a;opacity:.55;filter:none;text-shadow:none}
+.hpnum{font-size:8px;color:#ffe9b8;line-height:1.1}
+.pl .hpbox{left:1px;right:auto;top:50%;transform:translateY(-50%);width:15px;padding:4px 1px;
+ display:flex;flex-direction:column;align-items:center;gap:2px;z-index:4;background:rgba(10,6,3,.68)}
+.pl .genavatar{left:16px}
+.pl.selfseat .hpbox{position:absolute;left:1px;top:50%;transform:translateY(-50%);width:15px;
+ display:flex;flex-direction:column;align-items:center;background:rgba(10,6,3,.68);border-radius:6px;padding:4px 1px;z-index:4}
+.pl.selfseat .hpbox .hpn{display:none}
+.pl.selfseat{padding-left:19px}.pl.selfseat .genavatar{margin-left:0}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -887,11 +935,12 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-30.18';</script>
-<script src="js/mqtt.js?v=2026-12-30.18"></script>
-<script src="js/transport.js?v=2026-12-30.18"></script>
-<script src="js/lines.js?v=2026-12-30.18"></script>
+<script>window.SG_VERSION='2026-12-30.19';</script>
+<script src="js/mqtt.js?v=2026-12-30.19"></script>
+<script src="js/transport.js?v=2026-12-30.19"></script>
+<script src="js/lines.js?v=2026-12-30.19"></script>
 <script>
+var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
 // 队列保底停留：AI 快档每 650ms 走一步，杀/无懈若直接被下一张覆盖只闪一瞬，
@@ -1893,7 +1942,11 @@ function render(){
   if(wr){
     var wrHtml=renderLogLines(g,3,'wrline');
     wr.classList.toggle('hidden',!wrHtml||g.phase==='select');
-    wr.innerHTML='<b>战报</b>'+wrHtml;
+    wr.classList.toggle('open',wrOpen);
+    wr.title='点开/收起战报';
+    wr.innerHTML='<div class="wrhead">📜 战报 <span>'+(wrOpen?'▾':'▸')+'</span></div><div class="wrbody">'+wrHtml+'</div>';
+    wr.onclick=function(){wrOpen=!wrOpen;wr.classList.toggle('open',wrOpen);
+      var a=wr.querySelector('.wrhead span');if(a)a.textContent=wrOpen?'▾':'▸';};
   }
   processFxLineEvents(g);statsRecordIfOver(g);renderDying(g);
   tickCountdown();
@@ -2419,7 +2472,7 @@ function hpDotsHTML(p){
     }else if(SGFX.on&&fresh&&fx.to>fx.from&&i>=fx.from&&i<hp){
       cls+=' ignite';style=' style="animation-delay:'+((i-fx.from)*0.18)+'s"';
     }
-    dots+='<span class="'+cls+'"'+style+'>❤</span>';
+    dots+='<span class="'+cls+'"'+style+'>●</span>';
   }
   return '<span class="hpdots" title="体力 '+hp+'/'+max+'">'+dots+'</span><span class="hpnum"> '+hp+'/'+max+'</span>';
 }
