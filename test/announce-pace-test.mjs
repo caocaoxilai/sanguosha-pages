@@ -23,9 +23,9 @@ function measureDelay(extra) {
   return ms;
 }
 const d0 = measureDelay(0), d1 = measureDelay(900), d2 = measureDelay(99999);
-assert(d0 >= 600 && d0 <= 700, '无积压 AI 间隔≈650ms: ' + d0);
+assert(d0 >= 1150 && d0 <= 1250, '无积压默认慢档 AI 间隔≈1200ms: ' + d0);
 assert(d1 >= d0 + 850, '积压 900 时 AI 间隔放慢: ' + d0 + ' -> ' + d1);
-assert(d2 <= 650 + 2400 + 50, 'AI 间隔放慢有上限 2400: ' + d2);
+assert(d2 <= 1200 + 1800 + 50, 'AI 间隔放慢有上限 1800（总≈3000）: ' + d2);
 delete globalThis.window;
 
 // --- 浏览器侧：播报队列与中央展示队列对齐 ---
@@ -51,7 +51,7 @@ const browser = await chromium.launch({
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
 page.on('pageerror', e => console.log('[pageerror]', e.message));
 await page.goto(base);
-assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-29.14', '版本 2026-12-29.14');
+assert(await page.evaluate(() => window.SG_VERSION) === '2026-12-29.15', '版本 2026-12-29.15');
 
 // 桩 Audio：记录播放顺序，手动触发 onended 推进
 const result = await page.evaluate(async () => {
@@ -107,7 +107,7 @@ const playedCards = result.played.map(s => s.replace('voice/card_', '').replace(
 assert(JSON.stringify(playedCards) === JSON.stringify(['sha','wuxie','tao','lebusishu']),
   '播报顺序与展示一致且关键牌全播: ' + playedCards.join(','));
 assert(result.paceAfter === 0, '队列排空后节流归零: ' + result.paceAfter);
-assert(result.paceOff === 0, '关播报 AI 恢复原速度 extra=0');
+assert(result.paceOff === 0, '关播报 AI 恢复所选档位速度 extra=0');
 await browser.close();
 server.close();
 console.log('announce-pace-test PASS');

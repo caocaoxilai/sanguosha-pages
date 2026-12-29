@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.14) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.15) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -22,6 +22,9 @@ button:disabled{opacity:.45}
 .sizebtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
 .sizebtn{padding:13px 0;font-size:16px;font-weight:700;background:#1a1512;color:#cbbfa5;border:2px solid #5a4832;border-radius:10px}
 .sizebtn.sel{background:#b03a2e;color:#fff;border-color:#e8c87a;box-shadow:0 0 0 2px rgba(232,200,122,.45),0 4px 14px rgba(176,58,46,.45)}
+.speedbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+.speedbtn{padding:11px 0;font-size:15px;font-weight:700;background:#1a1512;color:#cbbfa5;border:2px solid #5a4832;border-radius:10px}
+.speedbtn.sel{background:#b03a2e;color:#fff;border-color:#e8c87a;box-shadow:0 0 0 2px rgba(232,200,122,.45),0 4px 14px rgba(176,58,46,.45)}
 #roomtitle{text-align:center;font-size:17px;font-weight:800;color:#e8c87a;margin-bottom:2px}
 #shareinfo{text-align:center;color:#cbbfa5;font-size:13px;line-height:1.6;margin-top:4px}
 .hidden{display:none!important}
@@ -280,7 +283,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-29.14) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-29.15) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -485,6 +488,12 @@ body.targeting #actions button{pointer-events:auto!important}
       <button type="button" class="sizebtn" data-size="7">7人间</button>
       <button type="button" class="sizebtn sel" data-size="8">8人间</button>
     </div>
+    <div>AI 速度（房主选，默认慢）</div>
+    <div class="speedbtns">
+      <button type="button" class="speedbtn sel" data-speed="slow">慢</button>
+      <button type="button" class="speedbtn" data-speed="normal">正常</button>
+      <button type="button" class="speedbtn" data-speed="fast">快</button>
+    </div>
     <button id="create" style="width:100%">创建8人间</button>
   </div>
   <div class="card">
@@ -518,6 +527,12 @@ body.targeting #actions button{pointer-events:auto!important}
     <div id="shareinfo"></div>
     <button id="copyshare" class="sec" style="width:100%;margin-top:6px">复制分享信息</button>
     <div id="seats" style="line-height:1.9;font-size:14px"></div>
+    <div id="roomspeedwrap"><div style="margin-top:8px">AI 速度（房主选）</div>
+    <div class="speedbtns">
+      <button type="button" class="speedbtn sel" data-speed="slow">慢</button>
+      <button type="button" class="speedbtn" data-speed="normal">正常</button>
+      <button type="button" class="speedbtn" data-speed="fast">快</button>
+    </div></div>
     <button id="start" style="width:100%;margin-top:8px">开始游戏（AI 补满）</button>
     <div id="waithint" style="text-align:center;color:#b8a888;font-size:12px;margin-top:6px"></div>
   </div>
@@ -573,13 +588,13 @@ body.targeting #actions button{pointer-events:auto!important}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.14';</script>
-<script src="js/mqtt.js?v=2026-12-29.14"></script>
-<script src="js/transport.js?v=2026-12-29.14"></script>
+<script>window.SG_VERSION='2026-12-29.15';</script>
+<script src="js/mqtt.js?v=2026-12-29.15"></script>
+<script src="js/transport.js?v=2026-12-29.15"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
-// 队列保底停留：AI 每 650ms 走一步，杀/无懈若直接被下一张覆盖只闪 650ms，
+// 队列保底停留：AI 快档每 650ms 走一步，杀/无懈若直接被下一张覆盖只闪一瞬，
 // 玩家根本看不清（用户反馈「出杀无懈中间没牌」）。每张展示牌至少停留
 // stageHoldMs 才轮到下一张；积压时自动加速；轮到自己响应时快进到最新牌。
 var STAGE={items:[],queue:[],lastSeq:0,seeded:false,fxSeq:0,animSeq:0,holdUntil:0,timer:null,game:null};
@@ -1218,6 +1233,22 @@ Array.prototype.forEach.call(document.querySelectorAll('.sizebtn'),function(b){
   };
 });
 syncSizeBtns();
+// AI 速度三档：默认慢档（1200ms），房主选择存 localStorage，Room 调度时现读 window.__SG_AI_SPEED
+var aiSpeed=['slow','normal','fast'].indexOf(localStorage.getItem('sg_ai_speed'))>=0?localStorage.getItem('sg_ai_speed'):'slow';
+function syncSpeedBtns(){
+  window.__SG_AI_SPEED=aiSpeed;
+  Array.prototype.forEach.call(document.querySelectorAll('.speedbtn'),function(b){
+    b.classList.toggle('sel',b.getAttribute('data-speed')===aiSpeed);
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll('.speedbtn'),function(b){
+  b.onclick=function(){
+    aiSpeed=b.getAttribute('data-speed');
+    localStorage.setItem('sg_ai_speed',aiSpeed);
+    syncSpeedBtns();
+  };
+});
+syncSpeedBtns();
 $('create').onclick=function(){
   if($('create').disabled)return;
   var name=$('name').value.trim()||'玩家';
@@ -1421,6 +1452,7 @@ function render(){
         +' <span data-vseat="'+s.seat+'">'+voiceBadge(s.seat)+'</span></div>';
     }).join('')+'<div style="color:#b8a888">'+S.size+'人间，已加入 '+S.seats.length+' / '+S.size+' 人，空位由 AI 补</div>';
     $('start').style.display=S.you===S.host?'':'none';
+    $('roomspeedwrap').style.display=S.you===S.host?'':'none'; // AI 速度只有房主能选
     $('waithint').textContent=S.you===S.host?'朋友进齐了就点开始，也可以直接开（AI 补满）':'等房主开始…';
     return;
   }
@@ -1729,10 +1761,10 @@ function announceClipOf(ev){
   return null;
 }
 // AI 节奏节流：把展示+播报积压暴露给房主 Room（js/room.js），AI 步进间隔随积压放慢；
-// 播报关闭时 extra=0，AI 恢复原速度。真人出牌走 action 消息，不受节流影响。
+// 播报关闭时 extra=0，AI 恢复所选档位速度。真人出牌走 action 消息，不受节流影响。
 function updatePace(){
   var backlog=STAGE.queue.length+ANN.queue.length+(ANN.speaking?1:0);
-  var extra=ANN.on?Math.min(2400,backlog*450):0;
+  var extra=ANN.on?Math.min(1800,backlog*450):0;
   window.__SG_PACE_EXTRA_MS=extra;
   window.__SG_PACE_STATE={stage:STAGE.queue.length,ann:ANN.queue.length,speaking:ANN.speaking,extra:extra,on:ANN.on};
 }
@@ -1828,7 +1860,7 @@ $('announcebtn').onclick=function(){
   localStorage.setItem('sg_announce',ANN.on?'1':'0');
   if(!ANN.on){ANN.queue=[];ANN.speaking=false;if(ANN.timer){clearTimeout(ANN.timer);ANN.timer=null}if(ANN.audio)try{ANN.audio.pause()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel()}
   if(ANN.on)speakClip({key:'phrase:播报已开启',text:'播报已开启',keyCard:true});
-  announceUI();updatePace(); // 关播报即解除 AI 节流，恢复原速度
+  announceUI();updatePace(); // 关播报即解除 AI 节流，恢复所选档位速度
 };
 // 首次点击解锁音频（移动浏览器要求用户手势）
 document.addEventListener('click',function(){

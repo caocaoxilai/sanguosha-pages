@@ -3,15 +3,29 @@
 import { createGame, applyAction, viewFor, pumpStep, tick, currentActor } from './engine.js';
 
 const AI_NAMES = ['AI·子龙','AI·孟德','AI·孔明','AI·伯符','AI·奉孝','AI·公瑾','AI·文远','AI·子义'];
-const AI_DELAY_MS = (typeof window!=='undefined' && window.__AI_DELAY_MS) || 650;
+// AI 速度三档（房主大厅可选，默认慢档）：慢 1200ms / 正常 900ms / 快 650ms。
+// 房主页面把选择写到 window.__SG_AI_SPEED 并存 localStorage；Room 每次调度现读，
+// 等待房间里改档也能在开局/下一步生效。__AI_DELAY_MS 仅供测试加速覆盖。
+export const AI_SPEED_MS = { slow: 1200, normal: 900, fast: 650 };
+function aiBaseDelayMs() {
+  if (typeof window === 'undefined') return AI_SPEED_MS.slow;
+  if (window.__AI_DELAY_MS) return window.__AI_DELAY_MS;
+  let speed = window.__SG_AI_SPEED;
+  if (!AI_SPEED_MS[speed]) {
+    try { speed = window.localStorage && window.localStorage.getItem('sg_ai_speed'); } catch {}
+  }
+  return AI_SPEED_MS[speed] || AI_SPEED_MS.slow;
+}
 // AI 节奏节流：房主页面把中央展示+语音播报积压写到 window.__SG_PACE_EXTRA_MS，
-// AI 步进间隔随积压放慢（播报关闭时页面写 0，恢复原速度）；真人 action 不走这里、不受影响。
+// AI 步进间隔随积压放慢（播报关闭时页面写 0，恢复所选档位速度）；真人 action 不走这里、不受影响。
+// 积压额外等待上限 1800ms，慢档总间隔最多约 3000ms，不拖沓。
 // 测试用 __AI_DELAY_MS 加速时（<400）不叠加节流，避免回归测试被拖慢；__SG_PACE_FORCE 可强制开启验证。
 function aiDelayMs() {
-  if (typeof window === 'undefined') return AI_DELAY_MS;
-  if (AI_DELAY_MS < 400 && !window.__SG_PACE_FORCE) return AI_DELAY_MS;
+  const base = aiBaseDelayMs();
+  if (typeof window === 'undefined') return base;
+  if (base < 400 && !window.__SG_PACE_FORCE) return base;
   const extra = Number(window.__SG_PACE_EXTRA_MS) || 0;
-  return AI_DELAY_MS + Math.max(0, Math.min(2400, extra));
+  return base + Math.max(0, Math.min(1800, extra));
 }
 
 export class Room {
@@ -181,7 +195,7 @@ export class Room {
       const sel = st.game.select;
       const aiPending = st.seats.some((p, i) =>
         !sel.picked[i] && sel.options[i] && sel.options[i].length && this.isControlled(i));
-      if (aiPending) at = Date.now() + AI_DELAY_MS;
+      if (aiPending) at = Date.now() + aiDelayMs(); // AI 选将同样按所选速度
       else if (sel.deadline) at = sel.deadline + 50; // 选将超时随机
     } else {
       const actor = currentActor(st.game);
