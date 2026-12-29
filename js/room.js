@@ -28,6 +28,9 @@ function aiDelayMs() {
   return base + Math.max(0, Math.min(1800, extra));
 }
 
+// 观战人数上限：满员/已开局的新加入者成为观战者（seat=-1），只看公开视图+聊天。
+export const MAX_SPECTATORS = 4;
+
 export class Room {
   constructor(code, size, hostName) {
     this.state = {
@@ -35,27 +38,45 @@ export class Room {
       seats:[{ name:safeName(hostName), token:newToken(), isAI:false, connected:false, auto:false, voice:false }],
     };
     this.sockets = new Map(); // seat -> Set<WSConn>
+    this.spectators = new Map(); // token -> { name, token, connected }
+    this.specSockets = new Map(); // token -> Set<WSConn>
     this.timer = null;
     this.lastActive = Date.now();
   }
 
+  get spectatorCount() { return this.spectators.size; }
+
+  // 等待中未满员：正常入座。满员或已开局：成为观战者（seat=-1, spectator:true）。
   join(name) {
     const st = this.state;
-    if (st.started) return { error:'对局已开始，不能加入', status:409 };
-    if (st.seats.length >= st.size) return { error:'房间已满', status:409 };
-    const token = newToken();
-    const seat = st.seats.length;
-    st.seats.push({ name:safeName(name), token, isAI:false, connected:false, auto:false, voice:false });
     this.lastActive = Date.now();
+    if (!st.started && st.seats.length < st.size) {
+      const token = newToken();
+      const seat = st.seats.length;
+      st.seats.push({ name:safeName(name), token, isAI:false, connected:false, auto:false, voice:false });
+      this.broadcast();
+      return { code:st.code, seat, token, spectator:false, spectatorCount:this.spectatorCount };
+    }
+    if (this.spectators.size >= MAX_SPECTATORS) {
+      return { error:'观战人数已满（最多' + MAX_SPECTATORS + '人）', status:409 };
+    }
+    const token = newToken();
+    this.spectators.set(token, { name:safeName(name), token, connected:false });
     this.broadcast();
-    return { code:st.code, seat, token };
+    return { code:st.code, seat:-1, token, spectator:true, spectatorCount:this.spectatorCount };
   }
 
   seatOfToken(token) {
     return this.state.seats.findIndex(s => s.token && s.token === token);
   }
+  spectatorOfToken(token) {
+    return (token && this.spectators.get(token)) || null;
+  }
 
+  // seat>=0 玩家；seat=-1 观战者（凭 conn._token 认人）。返回是否挂上。
   attach(conn, seat) {
+    if (seat < 0) return this.attachSpectator(conn);
+    if (!this.state.seats[seat]) return false;
     if (!this.sockets.has(seat)) this.sockets.set(seat, new Set());
     this.sockets.get(seat).add(conn);
     this.state.seats[seat].connected = true;
@@ -65,6 +86,48 @@ export class Room {
     this.sendTo(conn, seat);
     this.broadcast();
     this.schedule();
+    return true;
+  }
+
+  attachSpectator(conn) {
+    const spec = this.spectatorOfToken(conn._token);
+    if (!spec) return false;
+    if (!this.specSockets.has(spec.token)) this.specSockets.set(spec.token, new Set());
+    this.specSockets.get(spec.token).add(conn);
+    spec.connected = true;
+    this.lastActive = Date.now();
+    conn.onmessage = text => this.onSpectatorMessage(conn, spec.token, text);
+    conn.onclose = () => this.onSpectatorClose(conn, spec.token);
+    this.sendTo(conn, -1);
+    this.broadcast();
+    return true;
+  }
+
+  // 观战者只能聊天（广播标注 spectator:true）；出牌/响应/开局/托管/语音一律拒绝或忽略。
+  onSpectatorMessage(conn, token, text) {
+    const spec = this.spectators.get(token);
+    if (!spec) return;
+    this.lastActive = Date.now();
+    let msg; try { msg = JSON.parse(text); } catch { return; }
+    if (msg.type === 'chat') {
+      const t = String(msg.text || '').slice(0, 40);
+      if (t) this.broadcastRaw({ type:'chat', from:spec.name, text:t, spectator:true });
+      return;
+    }
+    if (msg.type === 'action' || msg.type === 'start' || msg.type === 'restart' || msg.type === 'auto') {
+      this.sendRaw(conn, { type:'error', error:'观战者不能操作对局' });
+    }
+    // voice-join/voice-leave/rtc 等其余消息静默忽略
+  }
+
+  onSpectatorClose(conn, token) {
+    const set = this.specSockets.get(token);
+    if (set) set.delete(conn);
+    if (set && set.size) return; // 还有其他连接（多标签页）
+    this.specSockets.delete(token);
+    // 观战席位不保留：断开即释放名额，重连凭 cid/token 重新走 join
+    // （若此时大厅有空座，会直接入座；已晋升为玩家的 token 不在此表里，不受影响）
+    if (this.spectators.delete(token)) this.broadcast();
   }
 
   isControlled(seat) {
@@ -74,12 +137,13 @@ export class Room {
 
   onMessage(conn, seat, text) {
     const st = this.state;
+    if (!st.seats[seat]) return; // 观战者/无效座位不走玩家通道
     this.lastActive = Date.now();
     let msg; try { msg = JSON.parse(text); } catch { return; }
 
     if (msg.type === 'chat') {
       const t = String(msg.text || '').slice(0, 40);
-      if (t) this.broadcastRaw({ type:'chat', from:st.seats[seat].name, text:t });
+      if (t) this.broadcastRaw({ type:'chat', from:st.seats[seat].name, text:t, spectator:false });
       return;
     }
     // ---- 语音（WebRTC mesh，音频 P2P 直连，服务器只转发信令）----
@@ -133,6 +197,13 @@ export class Room {
       st.seats = st.seats.filter(s => !s.isAI);
       st.started = false; st.game = null;
       for (const s of st.seats) { s.auto = false; s.voice = false; }
+      // 回到大厅后有空座：观战者按加入顺序晋升入座（token 不变），坐满为止
+      for (const spec of [...this.spectators.values()]) {
+        if (st.seats.length >= st.size) break;
+        this.spectators.delete(spec.token);
+        st.seats.push({ name:spec.name, token:spec.token, isAI:false,
+          connected:spec.connected, auto:false, voice:false });
+      }
       this.rebindSockets();
       this.broadcast();
       return;
@@ -145,19 +216,32 @@ export class Room {
     }
   }
 
-  // restart 后座位重排：按 token 把现有连接重新挂到新座位号
+  // restart 后座位重排：按 token 把现有连接重新挂到新座位号；
+  // 晋升入座的观战者 token 已在 seats 里，未晋升的仍挂观战通道。
   rebindSockets() {
-    const old = this.sockets;
+    const all = this.allSockets();
     this.sockets = new Map();
-    for (const [oldSeat, conns] of old) {
-      for (const conn of conns) {
-        const seat = this.seatOfToken(conn._token);
-        if (seat < 0) { conn.close(1000); continue; }
+    this.specSockets = new Map();
+    for (const conn of all) {
+      const seat = this.seatOfToken(conn._token);
+      if (seat >= 0) {
         if (!this.sockets.has(seat)) this.sockets.set(seat, new Set());
         this.sockets.get(seat).add(conn);
         conn.onmessage = text => this.onMessage(conn, seat, text);
         conn.onclose = () => this.onClose(conn, seat);
+      } else if (this.spectators.has(conn._token)) {
+        const token = conn._token;
+        if (!this.specSockets.has(token)) this.specSockets.set(token, new Set());
+        this.specSockets.get(token).add(conn);
+        conn.onmessage = text => this.onSpectatorMessage(conn, token, text);
+        conn.onclose = () => this.onSpectatorClose(conn, token);
+      } else {
+        conn.close(1000);
       }
+    }
+    this.state.seats.forEach((s, i) => { s.connected = !!(this.sockets.get(i) || {}).size; });
+    for (const spec of this.spectators.values()) {
+      spec.connected = !!(this.specSockets.get(spec.token) || {}).size;
     }
   }
 
@@ -192,7 +276,7 @@ export class Room {
     if (!st.started || !st.game || st.game.phase === 'over') return;
     let at = null;
     if (st.game.phase === 'select') {
-      const sel = st.game.select;
+      const sel = st.game.select || {picked:{},options:{}};
       const aiPending = st.seats.some((p, i) =>
         !sel.picked[i] && sel.options[i] && sel.options[i].length && this.isControlled(i));
       if (aiPending) at = Date.now() + aiDelayMs(); // AI 选将同样按所选速度
@@ -212,12 +296,30 @@ export class Room {
     if (this.timer.unref) this.timer.unref();
   }
 
+  // seat=-1 即观战公开视图：viewFor(game,-1) 天然不带任何人手牌（hand 恒 null）、
+  // 未公开身份 role 恒 null、选将候选为空、mySkills 为空；日志/中央出牌事件本就是
+  // 公开信息（暗牌以 {hidden:true} 占位）。额外脱敏 pending：观星等 prompt/pool
+  // 含牌堆顶等未公开信息，观战者只保留 kind/actor/target 等公开字段
+  // （五谷丰登 pool 是亮出的公开牌，保留）。
   viewPayload(seat) {
     const st = this.state;
+    const spectator = seat < 0;
+    let game = st.game ? viewFor(st.game, seat) : null;
+    if (spectator && game && game.pending) {
+      const p = game.pending;
+      game = { ...game, pending: {
+        kind:p.kind, actor:p.actor, need:p.need, target:p.target, context:p.context,
+        prompt:null, options:null, needCards:null, needTargets:null, targetSeats:null,
+        pool:p.kind === 'wugu' ? p.pool : null,
+        trick:p.trick, trickTarget:p.trickTarget, deadlineInMs:p.deadlineInMs,
+      } };
+    }
     return {
       type:'state', code:st.code, size:st.size, host:st.host, started:st.started, you:seat,
+      spectator, spectatorCount:this.spectatorCount,
+      spectators:[...this.spectators.values()].map(s => ({ name:s.name, connected:s.connected })),
       seats: st.seats.map((s,i)=>({ seat:i, name:s.name, isAI:s.isAI, connected:s.connected, auto:s.auto, voice:!!s.voice })),
-      game: st.game ? viewFor(st.game, seat) : null,
+      game,
     };
   }
   sendRaw(conn, obj) { try { conn.send(JSON.stringify(obj)); } catch {} }
@@ -226,15 +328,22 @@ export class Room {
     for (const [seat, conns] of this.sockets) {
       for (const conn of conns) this.sendTo(conn, seat);
     }
+    for (const conns of this.specSockets.values()) {
+      for (const conn of conns) this.sendTo(conn, -1);
+    }
   }
   broadcastRaw(obj) {
     for (const conns of this.sockets.values()) {
+      for (const conn of conns) this.sendRaw(conn, obj);
+    }
+    for (const conns of this.specSockets.values()) {
       for (const conn of conns) this.sendRaw(conn, obj);
     }
   }
   allSockets() {
     const out = [];
     for (const conns of this.sockets.values()) out.push(...conns);
+    for (const conns of this.specSockets.values()) out.push(...conns);
     return out;
   }
   destroy() {

@@ -8,7 +8,7 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.16';
+  var VERSION = '2026-12-30.17';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
@@ -167,6 +167,7 @@
   var T = {
     VERSION: VERSION,
     role: null, code: null, mqtt: null, broker: null, room: null,
+    spectator: false, seat: null, // 客人加入结果：spectator=true 时 seat=-1（观战）
     onMessage: null, onClose: null, onStatus: null, onOpen: null, onToken: null,
     _sendQueue: [], _mqtts: [], _dc: null, _peers: {}, _cidSeat: {}, _guest: null, _local: null, _hostTimer: null,
 
@@ -177,13 +178,18 @@
     },
     deliver: function (text) {
       if (this._guest) this._guest.gotMsg = true;
+      // state 视图是身份权威来源（观战晋升入座后 spectator/seat 随之更新）
+      try {
+        var o = JSON.parse(text);
+        if (o && o.type === 'state') { this.spectator = !!o.spectator; this.seat = o.you; }
+      } catch (e) {}
       if (this.onMessage) this.onMessage(text);
     },
 
     // ---------- 房主 ----------
     hostCreate: function (name, size) {
       var self = this;
-      if (self.role === 'host' && self.room) return Promise.resolve({ code: self.code, token: self._local._token });
+      if (self.role === 'host' && self.room) return Promise.resolve({ code: self.code, token: self._local._token, seat: 0, spectator: false });
       return import('./room.js?v=' + VERSION).then(function (mod) {
         self.role = 'host';
         self.code = String(Math.floor(100000 + Math.random() * 900000));
@@ -225,7 +231,8 @@
               Object.values(self._peers).forEach(function (pp) { pp.relayOut.tick(); });
               if (++beat % 6 === 0) self._hostPresence(); // presence 心跳续期
             }, TICK_MS);
-            return { code: self.code, token: local._token };
+            self.seat = 0; self.spectator = false;
+            return { code: self.code, token: local._token, seat: 0, spectator: false };
           });
         });
       });
@@ -254,30 +261,40 @@
         })
         .catch(function () { setTimeout(function () { self._hostReconnect(url); }, 5000); });
     },
-    // 按 cid/token 去重确认座位；无座则新占。返回 {seat,token} 或 {error}
+    // 按 cid/token 去重确认身份；无则新加入（等待未满员入座，满员/已开局观战）。
+    // 返回 {seat,token,spectator,spectatorCount} 或 {error}。观战 seat=-1。
+    // token 优先于 cid 缓存的座位号：restart 重排/观战晋升后座位会变，凭 token 现查。
     _ensureSeat: function (m) {
       var self = this;
       var known = self._cidSeat[m.cid];
-      var seat = known ? known.seat : (m.token ? self.room.seatOfToken(m.token) : -1);
-      var token;
-      if (seat < 0) {
+      var token = (known && known.token) || m.token || null;
+      var seat = token ? self.room.seatOfToken(token) : -1;
+      var spectator = false;
+      if (seat >= 0) {
+        // 已是玩家（含观战晋升入座）
+      } else if (token && self.room.spectatorOfToken(token)) {
+        spectator = true;
+      } else {
         var r = self.room.join(m.name);
         if (r.error) return { error: r.error };
-        seat = r.seat; token = r.token;
-      } else {
-        token = self.room.state.seats[seat].token;
+        seat = r.seat; token = r.token; spectator = !!r.spectator;
       }
-      self._cidSeat[m.cid] = { seat: seat, token: token };
-      return { seat: seat, token: token };
+      self._cidSeat[m.cid] = { seat: seat, token: token, spectator: spectator };
+      return { seat: seat, token: token, spectator: spectator, spectatorCount: self.room.spectatorCount };
     },
-    _createPeer: function (m, seat, token, reply) {
+    // 按 token 现查身份再 attach：restart 重排/观战晋升后座位会变，不能用建连时的旧 seat
+    _attachByToken: function (conn, token) {
+      var seat = this.room.seatOfToken(token);
+      return this.room.attach(conn, seat >= 0 ? seat : -1);
+    },
+    _createPeer: function (m, seat, token, reply, spectator) {
       var self = this;
       var existing = self._peers[m.cid];
       if (existing) { try { existing.pc.close(); } catch (e) {} }
       var pc = new RTCPeerConnection(pcConfig());
       var dc = pc.createDataChannel('game');
       var peer = {
-        pc: pc, dc: dc, seat: seat, att: m.att, offer: null,
+        pc: pc, dc: dc, seat: seat, token: token, spectator: !!spectator, att: m.att, offer: null,
         remoteSet: false, iceQueue: [], attached: false, relayMode: false, conn: null,
         relayOut: null, relayIn: null
       };
@@ -300,7 +317,7 @@
       dc.onopen = function () {
         if (self._peers[m.cid] !== peer || peer.attached) return;
         peer.attached = true;
-        self.room.attach(conn, seat);
+        self._attachByToken(conn, token);
       };
       dc.onmessage = function (ev) { if (conn.onmessage) conn.onmessage(ev.data); };
       dc.onclose = function () {
@@ -313,7 +330,8 @@
       };
       pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); }).then(function () {
         peer.offer = pc.localDescription;
-        reply({ t: 'offer', sdp: peer.offer, seat: seat, token: token, att: m.att });
+        reply({ t: 'offer', sdp: peer.offer, seat: seat, token: token, spectator: !!spectator,
+          spectatorCount: self.room.spectatorCount, att: m.att });
       }).catch(function () {});
       return peer;
     },
@@ -332,25 +350,28 @@
         if (s.error) { reply({ t: 'error', error: s.error, att: m.att }); return; }
         var existing = self._peers[m.cid];
         if (existing && existing.att === m.att) {
-          if (existing.offer) reply({ t: 'offer', sdp: existing.offer, seat: s.seat, token: s.token, att: m.att });
-          if (existing.relayMode) reply({ t: 'relay-ack', seat: s.seat, token: s.token, att: m.att });
+          if (existing.offer) reply({ t: 'offer', sdp: existing.offer, seat: s.seat, token: s.token,
+            spectator: s.spectator, spectatorCount: s.spectatorCount, att: m.att });
+          if (existing.relayMode) reply({ t: 'relay-ack', seat: s.seat, token: s.token,
+            spectator: s.spectator, spectatorCount: s.spectatorCount, att: m.att });
           return;
         }
-        self._createPeer(m, s.seat, s.token, reply);
+        self._createPeer(m, s.seat, s.token, reply, s.spectator);
       } else if (m.t === 'relay-on') {
         // 客人直连失败切中继：同座 attach，对局消息走 broker 转发
         var s2 = self._ensureSeat(m);
         if (s2.error) { reply({ t: 'error', error: s2.error, att: m.att }); return; }
         var peer = self._peers[m.cid];
-        if (!peer || peer.att !== m.att) peer = self._createPeer(m, s2.seat, s2.token, reply);
+        if (!peer || peer.att !== m.att) peer = self._createPeer(m, s2.seat, s2.token, reply, s2.spectator);
         if (!peer.relayMode) {
           peer.relayMode = true;
           self.status('有朋友以中继模式加入（直连失败，已自动切换）');
         }
         // 每次 relay-on 都重新 attach 发状态：房主侧直连已开、客人侧没开的不对称情况也要靠中继补发
-        peer.attached = true;
-        self.room.attach(peer.conn, s2.seat);
-        reply({ t: 'relay-ack', seat: s2.seat, token: s2.token, att: m.att });
+        peer.attached = true; peer.seat = s2.seat; peer.spectator = s2.spectator;
+        self._attachByToken(peer.conn, s2.token);
+        reply({ t: 'relay-ack', seat: s2.seat, token: s2.token, spectator: s2.spectator,
+          spectatorCount: s2.spectatorCount, att: m.att });
       } else if (m.t === 'relay') {
         var p3 = self._peers[m.cid];
         if (p3 && m.att === p3.att) p3.relayIn.receive(m);
@@ -380,6 +401,7 @@
         return Promise.resolve({ code: code });
       }
       self.role = 'guest'; self.code = code; self._dc = null; self.mqtt = null; self._mqtts = [];
+      self.spectator = false; self.seat = null;
       var cid = persistentCid();
       var savedToken = token || store('sg_token_' + code) || null;
       var g = self._guest = {
@@ -478,6 +500,15 @@
         }, 3000);
       };
     },
+    // 房主回的 offer/relay-ack 带加入结果：spectator=true、seat=-1 即观战
+    _noteJoinResult: function (m) {
+      var g = this._guest;
+      if (m.seat !== undefined) this.seat = m.seat;
+      var was = this.spectator;
+      this.spectator = !!m.spectator;
+      if (g) { g.seat = this.seat; g.spectator = this.spectator; }
+      if (this.spectator && !was) this.status('房间已满或对局已开始，你正在观战（可聊天，不能出牌）');
+    },
     _guestAnnounce: function () {
       var g = this._guest;
       if (!g || g.dead) return;
@@ -550,6 +581,7 @@
         if (m.att !== g.att) return;
         if (g._found) g._found();
         g.relayAck = true;
+        self._noteJoinResult(m);
         if (m.token) {
           g.token = m.token;
           store('sg_token_' + self.code, m.token);
@@ -560,6 +592,7 @@
       if (m.t === 'offer') {
         if (m.att !== undefined && m.att !== g.att) return;
         if (g._found) g._found();
+        self._noteJoinResult(m);
         if (g.pc) return;
         g.offerAt = Date.now();
         g.token = m.token;

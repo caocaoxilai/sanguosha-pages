@@ -328,8 +328,10 @@ function numSym(c){return c.num===1?'A':c.num===11?'J':c.num===12?'Q':c.num===13
 
 // ---------- 伤害 ----------
 function pushDamage(st,src,tgt,amount,nature='normal',card=null,opts={}){
+  // opts.loseHp：失去体力而非伤害（苦肉/强袭/蛊惑质疑为真等），不触发卖血/天香/狂骨/连环
   st.stack.push({f:'damage',src,tgt,amount,nature,card,stage:'pre',
-    fromChain:!!opts.fromChain,noChain:!!opts.noChain,afterQueue:null});
+    fromChain:!!opts.fromChain,noChain:!!opts.noChain||!!opts.loseHp,
+    loseHp:!!opts.loseHp,afterQueue:null});
 }
 function stepDamage(st,fr){
   const t=P(st,fr.tgt);
@@ -353,7 +355,7 @@ function stepDamage(st,fr){
     t.hp-=fr.amount;
     fxEvent(st,fr.tgt,-fr.amount,fr.nature);
     log(st,`${t.name} 受到 ${fr.amount} 点${fr.nature==='fire'?'火焰':fr.nature==='thunder'?'雷电':''}伤害，体力 ${Math.max(t.hp,0)}/${t.maxHp}。`);
-    if(fr.src!=null&&P(st,fr.src).alive&&hasSkill(st,fr.src,'kuanggu')&&distance(st,fr.src,fr.tgt)<=1){
+    if(!fr.loseHp&&fr.src!=null&&P(st,fr.src).alive&&hasSkill(st,fr.src,'kuanggu')&&distance(st,fr.src,fr.tgt)<=1){
       const s=P(st,fr.src);
       if(s.hp<s.maxHp){s.hp++;fxEvent(st,fr.src,1);log(st,`${s.name}（魏延）狂骨回复1点体力。`)}
       else{drawCards(st,fr.src,1);log(st,`${s.name}（魏延）狂骨摸一张牌。`)}
@@ -478,9 +480,6 @@ function killPlayer(st,seat,killer){
     log(st,`${caopi.name}（曹丕）行殇获得 ${p.name} 的所有牌。`);
   }else st.discard.push(...deadCards);
   p.hand=[];p.equip={weapon:null,armor:null,plus:null,minus:null};p.judge=[];
-  // 固政：张昭张纮获得死者弃牌中的一张（近似：从弃牌堆取一张）
-  const zz=st.players.find(x=>x.alive&&hasSkill(st,x.seat,'guzheng'));
-  if(zz&&st.discard.length){zz.hand.push(st.discard.pop());log(st,`${zz.name} 固政获得一张牌。`)}
   // 断肠：杀死蔡文姬者失去所有技能
   if(hasSkill(st,seat,'duanchang')&&killer!=null&&killer!==seat&&P(st,killer).alive){
     P(st,killer).flags.duanchang=true;
@@ -709,7 +708,8 @@ function pushTrick(st,trick,src,card,targets,extra={}){
 }
 function wuxieWindow(st,fr,target){
   fr.negated=false;
-  fr.wuxieOrder=orderFrom(st,fr.src).filter(s=>findUsable(P(st,s),st,s,'wuxie'));
+  fr.wuxieOrder=st.guhuoNoWuxie?[]:
+    orderFrom(st,fr.src).filter(s=>findUsable(P(st,s),st,s,'wuxie'));
   fr.wuxieIdx=0;fr.wuxieTarget=target;
 }
 function stepWuxie(st,fr){
@@ -730,7 +730,7 @@ function stepTrick(st,fr){
     const tgt=fr.targets[fr.idx],t=P(st,tgt);
     if(!t.alive){fr.idx++;return 'wait'}
     // 帷幕：黑色锦囊不能指定贾诩
-    if(hasSkill(st,tgt,'weimu')&&isBlack(fr.card)&&fr.trick!=='tiesuo'){
+    if(hasSkill(st,tgt,'weimu')&&fr.card&&isBlack(fr.card)&&fr.trick!=='tiesuo'){
       log(st,`${t.name}（贾诩）帷幕，黑色锦囊无效。`);fr.idx++;return 'wait';
     }
     if(fr.trick==='shun'&&hasSkill(st,tgt,'qianxun')){
@@ -864,19 +864,27 @@ function stepTrick(st,fr){
     const isTrue=card.type===declared||(declared==='sha'&&isShaType(card.type));
     log(st,`蛊惑牌翻开：【${CARD_NAME[card.type]}】，声明${isTrue?'为真':'为假'}。`);
     if(fr.extra.questioned.length&&isTrue){
-      for(const q of fr.extra.questioned)pushDamage(st,fr.src,q,1,'normal',null,{noChain:true});
+      // 质疑为真：质疑者各失去1点体力（非伤害，不触发卖血）
+      for(const q of fr.extra.questioned)pushDamage(st,fr.src,q,1,'normal',null,{loseHp:true});
     }
     if(!isTrue&&fr.extra.questioned.length){
+      // 质疑为假：质疑者各摸一张牌，此牌作废
+      for(const q of fr.extra.questioned)if(P(st,q).alive)drawCards(st,q,1);
       st.discard.push(card);return 'done';
     }
-    // 按声明牌生效（近似：以声明类型构造虚拟牌走出牌逻辑）
+    // 按声明牌生效：以声明类型构造虚拟牌走出牌逻辑（距离/次数/目标校验同真牌）
+    // 先把蛊惑帧摘出结算栈，否则 playCard 内的 process 会重入本帧重复结算
+    const fi=st.stack.indexOf(fr);if(fi>=0)st.stack.splice(fi,1);
     const virtual={...card,type:declared};
     P(st,fr.src).hand.push(virtual);
     const savedStage=st.stage,savedTurn=st.turnSeat;
     st.stage='play';st.turnSeat=fr.src;
+    // 声明为真且为红桃时，此牌不能被【无懈可击】响应
+    if(isTrue&&card.suit==='heart')st.guhuoNoWuxie=true;
     const r=playCard(st,fr.src,{type:'play',cardId:virtual.id,as:declared,
       targets:fr.extra.playTargets.length?fr.extra.playTargets:undefined,
       target:fr.extra.playTargets[0]});
+    st.guhuoNoWuxie=false;
     st.stage=savedStage;st.turnSeat=savedTurn;
     if(!r.ok){
       const i=P(st,fr.src).hand.findIndex(c=>c.id===virtual.id);
@@ -1379,11 +1387,17 @@ function applyPending(st,seat,act){
     if(ids.length!==pend.need)return err(`需弃置 ${pend.need} 张牌`);
     const cards=takeCards(st,seat,ids);
     if(cards.length!==pend.need){p.hand.push(...cards);return err('弃牌数量不对')}
-    st.discard.push(...cards);
     log(st,`${p.name} 弃置 ${cards.length} 张牌。`);
     showCards(st,seat,cards,{action:'discard',label:'弃牌'});
     if(hasSkill(st,seat,'tuntian'))pushJudge(st,seat,'tuntian',{t:'tuntian'});
     st.pending=null;st.stage='end';st.stageStep=0;
+    // 固政：其他角色弃牌阶段结束时，张昭张纮可令其获得弃置的一张、自己获得其余
+    const zz=st.players.find(x=>x.alive&&x.seat!==seat&&hasSkill(st,x.seat,'guzheng'));
+    if(zz&&cards.length>=2){
+      ask(st,zz.seat,`【固政】选择一张还给 ${p.name}，其余弃牌归你`,
+        [...cards.map(c=>({id:'c'+c.id,label:'还【'+CARD_NAME[c.type]+'】'})),
+         {id:'no',label:'不发动'}],{t:'guzheng',from:seat,cards});
+    }else st.discard.push(...cards);
     process(st);return {ok:true};
   }
   if(pend.kind==='wugu'){
@@ -1691,9 +1705,7 @@ function applySkill(st,seat,act){
     case 'kurou':{
       log(st,`${p.name}（黄盖）苦肉，失去1点体力摸两张牌。`);emitSkill('苦肉');
       drawCards(st,seat,2);
-      pushDamage(st,seat,seat,1,'normal',null,{noChain:true});
-      // 苦肉是失去体力：用伤害近似但不触发卖血——标记
-      st.stack[st.stack.length-1].loseHp=true;
+      pushDamage(st,seat,seat,1,'normal',null,{loseHp:true}); // 苦肉失去体力，非伤害
       break;
     }
     case 'fanjian':{
@@ -1770,8 +1782,7 @@ function applySkill(st,seat,act){
       }else{
         log(st,`${p.name}（典韦）强袭失去1点体力。`);
         pushDamage(st,seat,targets[0],1);
-        pushDamage(st,seat,seat,1,'normal',null,{noChain:true});
-        st.stack[st.stack.length-1].loseHp=true;
+        pushDamage(st,seat,seat,1,'normal',null,{loseHp:true});
       }
       break;
     }
@@ -2191,13 +2202,21 @@ function resumeChoose2(st,pend,act){
         }
       }else if(act.option==='play'){
         st.turnFlags.skipPlay=true;
-        // 移动一张装备/判定牌（近似：随机移动一名角色的装备给另一名）
+        // 移动场上一张牌：装备移至另一名角色的相应空槽；无可移装备时移判定区牌
+        // （判定区已有同名延时锦囊则不能移入）
         const [a,b]=act.targets||[];
         if(a!=null&&b!=null){
           const pa=P(st,a),pb=P(st,b);
           const slot=Object.keys(pa.equip).find(k=>pa.equip[k]&&!pb.equip[k]);
-          if(slot){pb.equip[slot]=pa.equip[slot];pa.equip[slot]=null;
-            log(st,`${p.name} 巧变将 ${pa.name} 的装备移到 ${pb.name}。`)}
+          if(slot){const c=loseEquip(st,a,slot);pb.equip[slot]=c;
+            log(st,`${p.name} 巧变将 ${pa.name} 的【${CARD_NAME[c.type]}】移到 ${pb.name}。`);
+            showCards(st,a,[c],{action:'gain',label:'巧变移动',targets:[b]});}
+          else{
+            const ji=pa.judge.findIndex(c=>!pb.judge.some(j=>j.type===c.type));
+            if(ji>=0){const [c]=pa.judge.splice(ji,1);pb.judge.push(c);
+              log(st,`${p.name} 巧变将 ${pa.name} 判定区的【${CARD_NAME[c.type]}】移到 ${pb.name}。`);
+              showCards(st,a,[c],{action:'gain',label:'巧变移动',targets:[b]});}
+          }
         }
       }else if(act.option==='discard')st.turnFlags.skipDiscard=true;
       break;
@@ -2262,6 +2281,17 @@ function resumeChoose2(st,pend,act){
       }
       break;
     }
+    case 'guzheng':{
+      const cards=R.cards||[];
+      const back=cards.find(c=>'c'+c.id===act.option);
+      if(back){
+        P(st,R.from).hand.push(back);
+        p.hand.push(...cards.filter(c=>c!==back));
+        log(st,`${p.name}（张昭张纮）固政令 ${P(st,R.from).name} 获得一张弃牌，自己获得其余 ${cards.length-1} 张。`);
+        emit(st,'skill',seat,null,'固政');
+      }else st.discard.push(...cards);
+      break;
+    }
     case 'luanwuChoice':{
       const fr=R.fr;
       if(act.option==='sha'&&act.cardIds&&act.cardIds.length){
@@ -2310,6 +2340,7 @@ export function applyAction(st,seat,act){
 }
 export function currentActor(st){
   if(st.phase==='select'){
+    if(!st.select)return null;
     if(!st.select.lordDone)return st.turnSeat;
     const un=st.players.find(p=>!st.select.picked[p.seat]);
     return un?un.seat:null;
@@ -2321,7 +2352,7 @@ export function tick(st,now=Date.now()){
   if(st.phase==='select'&&st.select&&now>=st.select.deadline){
     // 超时随机选将
     if(!st.select.lordDone)doSelect(st,st.turnSeat,null);
-    for(const p of st.players)if(!st.select.picked[p.seat])doSelect(st,p.seat,null);
+    for(const p of st.players){if(!st.select)break;if(!st.select.picked[p.seat])doSelect(st,p.seat,null)}
     process(st);return true;
   }
   if(st.phase!=='playing'||!st.pending||!st.pending.deadline||now<st.pending.deadline)return false;
@@ -2405,111 +2436,420 @@ export function viewFor(st,seat){
 }
 
 // ---------- AI ----------
+// 智商要点：只用公开信息推断身份（出牌事件 st.events 的 show 记录：谁对谁用了什么牌、
+// 谁救了谁、谁给谁牌）+ 已知身份（主公/自己/阵亡亮明）+ 血量/手牌数/装备评分。
+// 不偷看未亮明玩家的真实 role。立场分 stance：>0 敌人、<0 队友，绝对值=把握。
 const cardValue=c=>({tao:10,shan:8,sha:7,huosha:7,leisha:7,wuxie:8,jiu:5,juedou:6,chai:6,shun:6,
   nanman:5,wanjian:6,taoyuan:5,wugu:6,wuzhong:9,huogong:5,tiesuo:4,jiedao:5,
   lebusishu:7,bingliang:6,shandian:3}[c.type]??4);
-function aiEnemies(st,seat){
-  const me=P(st,seat);
-  const others=st.players.filter(p=>p.alive&&p.seat!==seat);
-  if(me.role==='rebel')return others.sort((a,b)=>(b.role==='lord')-(a.role==='lord'));
-  if(me.role==='loyal')return others.filter(p=>p.role!=='lord');
-  if(me.role==='lord')return others;
-  if(others.length<=2)return others.sort((a,b)=>(b.role==='lord')-(a.role==='lord'));
-  return others.filter(p=>p.role!=='lord');
+function equipValue(c){
+  if(!c)return 0;
+  const w={zhuge:14,fangtian:11,qinglong:10,guanshi:10,zhangba:9,qilin:9,hanbing:9,
+    cixiong:8,qinggang:8,zhuque:8,guding:8,bagua:10,renwang:9,baiyin:9,tengjia:8};
+  if(w[c.type])return w[c.type];
+  if(WEAPON_RANGE[c.type])return 5+WEAPON_RANGE[c.type];
+  if(PLUS_HORSES.includes(c.type))return 8;
+  if(MINUS_HORSES.includes(c.type))return 7;
+  return 5;
+}
+function aiThreat(st,p){ // 公开威胁：手牌数+装备+体力
+  return p.hand.length*1.2+p.hp*1.5+
+    Object.values(p.equip).reduce((s,c)=>s+equipValue(c)*0.7,0);
+}
+function aiRebelsExtinct(st){ // 反贼是否已全灭（由阵亡亮明+身份配比公开推得）
+  const total=(ROLE_DIST[st.size]||[])[2]||0;
+  return st.players.filter(p=>!p.alive&&p.role==='rebel').length>=total;
+}
+function aiSpyLate(st){ // 内奸转入平衡/收割：反贼全灭、只剩至多1名反贼或场上至多3人
+  const total=(ROLE_DIST[st.size]||[])[2]||0;
+  const dead=st.players.filter(p=>!p.alive&&p.role==='rebel').length;
+  return total-dead<=1||aliveSeats(st).length<=3;
+}
+// 公开行为 -> 每名其他玩家的反贼/忠臣嫌疑分
+function aiBeliefs(st,seat){
+  const lord=lordSeat(st),me=P(st,seat),b={};
+  for(const p of st.players)if(p.seat!==seat)b[p.seat]={rebel:0,loyal:0};
+  const HOSTILE={sha:2,huosha:2,leisha:2,juedou:2,huogong:2,chai:1.2,shun:1.2,
+    lebusishu:1.5,bingliang:1.5,jiedao:1.5};
+  const acts=[];
+  for(const ev of st.events||[]){
+    if(ev.kind!=='show'||ev.seat==null||ev.seat===seat)continue; // 自己的行为不作证据
+    const types=(ev.cards||[]).map(c=>c&&c.type).filter(Boolean);
+    if(ev.action==='play'&&(types.includes('nanman')||types.includes('wanjian'))){
+      for(const p of st.players)
+        if(p.alive&&p.seat!==ev.seat&&p.seat!==seat)acts.push({a:ev.seat,t:p.seat,k:'h',w:0.4});
+      continue;
+    }
+    for(const t of ev.targets||[]){
+      if(t===ev.seat)continue;
+      let k=null,w=0;
+      if(ev.action==='play'&&types.some(x=>HOSTILE[x])){k='h';w=Math.max(...types.map(x=>HOSTILE[x]||0))}
+      else if(ev.action==='respond'&&types.some(x=>x==='tao'||x==='jiu')){k='help';w=3} // 濒死救援
+      else if(ev.action==='give'){k='help';w=1.5} // 仁德/黄天/好施给牌
+      else if(ev.action==='equip'){k='help';w=1} // 直谏给装备
+      else if(ev.label==='青囊'||ev.label==='结姻'){k='help';w=2}
+      else if(ev.label==='天香'||ev.label==='流离'){k='h';w=2} // 转移伤害/杀
+      if(k)acts.push({a:ev.seat,t,k,w});
+    }
+  }
+  const add=(s,role,v)=>{if(b[s])b[s][role]=Math.min(12,b[s][role]+v)};
+  // 第一遍：对主公/对我/主公对他人的行为，信号最强
+  for(const {a,t,k,w} of acts){
+    if(t===lord&&a!==lord){k==='h'?add(a,'rebel',3*w):add(a,'loyal',2.5*w)}
+    else if(a===lord){k==='h'?add(t,'rebel',w):add(t,'loyal',w)}
+    else if(t===seat){
+      if(me.role==='loyal')k==='h'?add(a,'rebel',2.5*w):add(a,'loyal',2*w);
+      else if(me.role==='rebel')k==='h'?add(a,'loyal',2*w):add(a,'rebel',2*w);
+      else if(me.role==='spy'){add(a,'rebel',0.4*w);add(a,'loyal',0.4*w)}
+    }
+  }
+  // 第二遍：对已初步定性者的行为（打反贼者像忠臣，救反贼者像反贼，反之亦然）
+  for(const {a,t,k,w} of acts){
+    if(a===lord||t===lord||t===seat||!b[t])continue;
+    const diff=b[t].rebel-b[t].loyal;
+    if(diff>=3)k==='h'?add(a,'loyal',1.2*w):add(a,'rebel',1.2*w);
+    else if(diff<=-3)k==='h'?add(a,'rebel',1.5*w):add(a,'loyal',w);
+  }
+  return b;
+}
+function aiStance(st,seat,tSeat,b){
+  const me=P(st,seat),t=P(st,tSeat);
+  if(!t||tSeat===seat)return -99;
+  b=b||aiBeliefs(st,seat);
+  const alive=aliveSeats(st).length,late=aiSpyLate(st);
+  if(t.role==='lord'){
+    if(me.role==='rebel')return 100; // 反贼集火主公
+    if(me.role==='loyal')return -100; // 忠臣绝不主动打主公
+    if(me.role==='spy'){ // 内奸：前期伪装护主，后期才收割（且不早于只剩两人时下死手）
+      if(alive<=2)return 100;
+      if(late&&t.hp>2)return 8; // 后期削弱主公但不击杀（主公先死内奸也输）
+      return -100;
+    }
+    return 0;
+  }
+  if(t.revealed){ // 阵亡亮明/已知身份
+    if(me.role==='rebel')return t.role==='rebel'?-50:t.role==='loyal'?30:15;
+    if(me.role==='spy')return t.role==='rebel'?30:late?40:-20;
+    return t.role==='rebel'?50:t.role==='spy'?25:-50; // 主公/忠臣视角
+  }
+  const diff=(b[tSeat]?b[tSeat].rebel-b[tSeat].loyal:0);
+  if(me.role==='rebel')return 2-diff*4; // 像反贼=队友，像忠臣=敌人，中立弱敌
+  if(me.role==='spy')return late?12-diff*2:2+diff*4; // 前期帮主公打反贼，后期谁都打
+  return 2+diff*4; // 主公/忠臣：打主公者最可疑
+}
+function aiTargetScore(st,seat,t,b){
+  const stance=aiStance(st,seat,t.seat,b);
+  const cf=stance>=15?1:stance>=5?0.7:0.45; // 没把握时不因残血乱补刀中立者
+  return stance+cf*((t.maxHp-t.hp)*3+(t.hp===1?18:t.hp===2?8:0)+Math.max(0,4-t.hand.length)*2)
+    -t.hand.length*0.8+aiThreat(st,t)*0.7-distance(st,seat,t.seat)*1.5;
+}
+function aiEnemies(st,seat,b){
+  b=b||aiBeliefs(st,seat);
+  return st.players.filter(p=>p.alive&&p.seat!==seat&&aiStance(st,seat,p.seat,b)>-5)
+    .sort((x,y)=>aiTargetScore(st,seat,y,b)-aiTargetScore(st,seat,x,b));
+}
+function aiAllies(st,seat,b){
+  b=b||aiBeliefs(st,seat);
+  return st.players.filter(p=>p.alive&&p.seat!==seat&&aiStance(st,seat,p.seat,b)<-5)
+    .sort((x,y)=>aiStance(st,seat,x.seat,b)-aiStance(st,seat,y.seat,b));
+}
+function aiFindCard(st,seat,as){ // 优先用真牌，转化时用低价值牌
+  const cands=P(st,seat).hand.filter(c=>canUseAs(st,seat,c,as));
+  return cands.sort((x,y)=>((x.type===as?0:1)-(y.type===as?0:1))||cardValue(x)-cardValue(y))[0]||null;
+}
+function aiResponseCard(st,seat,as){ // 响应时别把桃当杀/闪烧掉
+  const cands=P(st,seat).hand.filter(c=>canUseAs(st,seat,c,as));
+  return cands.sort((x,y)=>cardValue(x)-cardValue(y))[0]||null;
+}
+function aiDiscardValue(st,seat,c){
+  const p=P(st,seat);let v=cardValue(c);
+  if(c.type==='tao'&&p.hp<=2)v+=6;
+  if(c.type==='shan'&&p.hp<=2)v+=3;
+  if(isShaType(c.type)&&st.players.some(t=>t.alive&&t.seat!==seat&&distance(st,seat,t.seat)<=attackRange(st,seat)))v+=2;
+  const dup=p.hand.filter(x=>x.type===c.type).length;
+  if(dup>1)v-=(dup-1)*1.5; // 重复牌先弃
+  if(equipSlot(c.type)&&p.equip[equipSlot(c.type)]&&equipValue(c)<=equipValue(p.equip[equipSlot(c.type)]))v-=3;
+  return v;
+}
+const aiLowCards=(st,seat,n,filter)=>P(st,seat).hand.filter(filter||(()=>true))
+  .sort((a,b)=>aiDiscardValue(st,seat,a)-aiDiscardValue(st,seat,b)).slice(0,n);
+// 拆/顺某个区域的价值（对队友拆判定区是救援，对敌人拆判定区是帮倒忙）
+function aiZoneValue(st,seat,t,trick,zone,b){
+  const stance=aiStance(st,seat,t.seat,b),ally=stance<-5;
+  let v=0;
+  if(zone==='judge'){
+    const j=t.judge[0];
+    v=ally?(j&&j.type==='shandian'?12:16):-10;
+  }else if(zone==='hand'){
+    v=ally?-6:(t.hand.length<=2?8:t.hand.length>=5?5:6.5);
+  }else{
+    const c=t.equip[zone];if(!c)return -99;
+    v=(ally?-1:1)*(equipValue(c)+(zone==='plus'?2:0));
+  }
+  if(trick==='shun'){ // 顺到自己手里/装备区额外收益
+    if(zone!=='hand'&&zone!=='judge'&&!P(st,seat).equip[zone])v+=4;
+    if(zone==='judge'&&ally)v+=2;
+    if(zone==='hand'&&!ally)v+=1;
+  }
+  return v;
+}
+function aiBestChaiShun(st,seat,trick,card,b){
+  let best=null;
+  for(const t of st.players){
+    if(!t.alive||t.seat===seat||!allCardsOf(t).length)continue;
+    if(trick==='shun'&&(distance(st,seat,t.seat)>1&&!hasSkill(st,seat,'qicai')))continue;
+    if(trick==='shun'&&hasSkill(st,t.seat,'qianxun'))continue; // 谦逊顺不了
+    if(hasSkill(st,t.seat,'weimu')&&isBlack(card))continue; // 帷幕免疫黑色锦囊
+    for(const zone of ['hand','weapon','armor','plus','minus','judge']){
+      if(zone==='hand'&&!t.hand.length)continue;
+      if(zone==='judge'&&!t.judge.length)continue;
+      if(!['hand','judge'].includes(zone)&&!t.equip[zone])continue;
+      const v=aiZoneValue(st,seat,t,trick,zone,b)+aiStance(st,seat,t.seat,b)*0.15;
+      if(!best||v>best.v)best={t,v,zone};
+    }
+  }
+  return best&&best.v>=6?best:null;
+}
+function aiAoeValue(st,seat,type,b){ // 南蛮/万箭净收益（会误伤队友/主公时不放）
+  let v=0;
+  for(const t of st.players){
+    if(!t.alive||t.seat===seat)continue;
+    if(type==='wanjian'&&t.equip.armor&&t.equip.armor.type==='tengjia')continue;
+    if(type==='nanman'&&(hasSkill(st,t.seat,'juxiang')||hasSkill(st,t.seat,'huoshou')))continue;
+    const s=aiStance(st,seat,t.seat,b);
+    if(s>5)v+=(t.hp===1?14:8)-t.hand.length*0.5;
+    else if(s<-5)v-=(t.role==='lord'?20:12);
+    else v-=3;
+  }
+  return v;
 }
 function aiChoose(st,seat,pend){
-  const p=P(st,seat);
+  const p=P(st,seat),b=aiBeliefs(st,seat);
   const opts=pend.options||[{id:'no'}];
   let opt=opts.find(o=>o.id==='yes')||opts[0];
   const R=pend.resume||{};
-  // 一些不发动的情形
-  if(R.t==='niepan')opt=opts.find(o=>o.id==='yes');
-  if(R.t==='guhuoQuestion')opt=opts.find(o=>o.id==='trust');
-  if(R.t==='huashenPick')opt=opts.find(o=>o.id==='keep')||opts[0];
-  if(R.t==='fangquan')opt=opts.find(o=>o.id==='no')||opt;
-  if(R.t==='qiaobian')opt=opts.find(o=>o.id==='no')||opt;
-  if(R.t==='shensu'||R.t==='jushou')opt=opts.find(o=>o.id==='no')||opt;
-  if(R.t==='guhuoDeclare')opt=opts.find(o=>o.id==='wuzhong')||opts[0];
-  if(R.t==='fanjian')opt=opts[Math.floor(Math.random()*opts.length)];
-  if(R.t==='yinghun')opt=opts.find(o=>o.id==='drawX')||opt;
-  if(R.t==='benghuai')opt=opts.find(o=>o.id==='losemax')||opt;
-  if(R.t==='cixiong')opt=opts.find(o=>o.id==='draw')||opt;
-  if(R.t==='ganglieChoice')opt=p.hand.length>=4?opts.find(o=>o.id==='discard'):opts.find(o=>o.id==='damage');
+  const pick=id=>opts.find(o=>o.id===id)||opt;
+  const enemies=aiEnemies(st,seat,b),allies=aiAllies(st,seat,b);
+  if(R.t==='niepan')opt=pick('yes');
+  if(R.t==='huashenPick'){
+    const strong=['paoxiao','wushuang','jianxiong','fankui','yiji','luoyi','tieqi','mashu'];
+    opt=opts.find(o=>strong.includes(o.id))||pick('keep');
+  }
+  if(R.t==='fangquan')opt=allies.length&&p.hand.length?pick('yes'):pick('no');
+  if(R.t==='jushou')opt=p.hand.length<=2?pick('yes'):pick('no');
+  if(R.t==='zaiqi')opt=p.hp<p.maxHp?pick('yes'):pick('no');
+  if(R.t==='shuangxiong'||R.t==='luoshenStart'||R.t==='luoshenAgain')opt=pick('yes');
+  if(R.t==='luoyi')opt=(aiFindCard(st,seat,'sha')&&enemies.some(t=>distance(st,seat,t.seat)<=attackRange(st,seat)))
+    ||aiFindCard(st,seat,'juedou')?pick('yes'):pick('no');
+  if(R.t==='tuxi')opt=enemies.some(t=>t.hand.length>=2)||enemies.filter(t=>t.hand.length).length>=2
+    ?pick('yes'):pick('no');
+  if(R.t==='shensu'){
+    const kill=enemies.find(t=>t.hp<=1);
+    opt=kill&&!aiFindCard(st,seat,'sha')?pick('s1'):pick('no');
+  }
+  if(R.t==='qiaobian'){
+    if(p.judge.some(c=>c.type==='lebusishu'||c.type==='bingliang'||c.type==='shandian'))opt=pick('judge');
+    else if(enemies.filter(t=>t.hand.length>=3).length>=2&&p.hand.length<=3)opt=pick('draw');
+    else if(p.hand.length-p.hp>=3)opt=pick('discard');
+    else{
+      // 跳过出牌移动牌：敌装备->队友空槽，或队友判定区->敌人
+      const srcE=enemies.find(t=>Object.keys(t.equip).some(k=>t.equip[k]&&
+        allies.some(a=>!a.equip[k])));
+      const srcA=allies.find(t=>t.judge.length&&enemies.length&&
+        !enemies[0].judge.some(j=>j.type===t.judge[0].type));
+      opt=(srcE||srcA)&&aiLowCards(st,seat,1)[0]&&cardValue(aiLowCards(st,seat,1)[0])<=5
+        ?pick('play'):pick('no');
+      if(opt.id==='play')pend._aiQiaobian=srcE?[srcE.seat,
+        allies.find(a=>Object.keys(srcE.equip).some(k=>srcE.equip[k]&&!a.equip[k])).seat]
+        :[srcA.seat,enemies[0].seat];
+    }
+  }
+  if(R.t==='guhuoQuestion'){
+    const declared=R.fr&&R.fr.extra&&R.fr.extra.declared;
+    const src=R.fr&&R.fr.src;
+    opt=src!=null&&aiStance(st,seat,src,b)>5&&
+      ['wuzhong','tao','nanman','wanjian'].includes(declared)?pick('question'):pick('trust');
+  }
+  if(R.t==='guhuoDeclare'){
+    const card=p.hand.find(c=>c.id===R.cardId);
+    opt=card&&opts.some(o=>o.id===card.type)?pick(card.type):pick('wuzhong');
+  }
+  if(R.t==='fanjian')opt=pick('heart');
+  if(R.t==='yinghun')opt=allies.length?pick('drawX'):pick('discardX');
+  if(R.t==='benghuai')opt=p.maxHp>p.hp+1?pick('losemax'):pick('losehp');
+  if(R.t==='cixiong')opt=p.hand.length>=4?pick('discard'):pick('draw');
+  if(R.t==='ganglieChoice')
+    opt=aiLowCards(st,seat,2).every(c=>aiDiscardValue(st,seat,c)<=6)&&p.hand.length>=3
+      ?pick('discard'):pick('damage');
+  if(R.t==='chaiShun'){
+    const fr=R.trick,t=P(st,fr.targets[fr.idx]);
+    opt=[...opts].sort((x,y)=>aiZoneValue(st,seat,t,fr.trick,y.id,b)-
+      aiZoneValue(st,seat,t,fr.trick,x.id,b))[0]||opt;
+  }
+  if(R.t==='guzheng'){ // 还给弃牌者一张：队友还好牌，敌人还烂牌，其余归我
+    const cards=R.cards||[];
+    const sorted=[...cards].sort((x,y)=>cardValue(x)-cardValue(y));
+    const back=aiStance(st,seat,R.from,b)<-5?sorted[sorted.length-1]:sorted[0];
+    opt=back?pick('c'+back.id):pick('no');
+  }
+  if(R.t==='gaipan'){
+    // 改判：判定对队友不利/对敌人有利时才改，且手里有想要的花色
+    const fr=R.judge,owner=fr.seat,cur=fr.card,thenT=fr.then&&fr.then.t;
+    const wantRed=['bagua','baguaTrick','tieqi'].includes(thenT)?true:
+      thenT==='delayed'?(cur.type==='lebusishu'?cur.suit!=='heart':
+        cur.type==='bingliang'?cur.suit!=='club':cur.suit==='spade'&&cur.num>=2&&cur.num<=9):
+      thenT==='ganglie'?cur.suit!=='heart':
+      thenT==='luoshen'||thenT==='tuntian'?isRed(cur):
+      thenT==='zaiqi'?cur.suit!=='heart':null;
+    if(wantRed==null)opt=pick('no');
+    else{
+      const ownerAlly=owner===seat||aiStance(st,seat,owner,b)<-5;
+      const ownerEnemy=aiStance(st,seat,owner,b)>5;
+      const fix=p.hand.filter(c=>hasSkill(st,seat,'guidao')&&!hasSkill(st,seat,'guicai')
+        ?isBlack(c):true)
+        .filter(c=>ownerAlly?isRed(c)===wantRed:isRed(c)!==wantRed)
+        .sort((x,y)=>cardValue(x)-cardValue(y))[0];
+      opt=(ownerAlly||ownerEnemy)&&fix?pick('yes'):pick('no');
+      if(opt.id==='yes')pend._aiCardIds=[fix.id];
+    }
+  }
+  if(R.t==='huogongDiscard'){
+    const tgt=R.trick.targets[R.trick.idx];
+    opt=aiStance(st,seat,tgt,b)>0?pick('yes'):pick('no');
+  }
+  if(R.t==='xiangle'){
+    const basic=aiLowCards(st,seat,1,c=>BASIC.includes(c.type)&&c.type!=='tao')[0];
+    opt=basic&&aiStance(st,seat,R.sha.tgt,b)>0?pick('yes'):pick('no');
+    if(opt.id==='yes')pend._aiCardIds=[basic.id];
+  }
+  if(R.t==='guanshi')
+    opt=aiStance(st,seat,R.sha.tgt,b)>0&&aiLowCards(st,seat,2).every(c=>cardValue(c)<=6)
+      ?pick('yes'):pick('no');
+  if(R.t==='hanbing')
+    opt=allCardsOf(P(st,R.sha.tgt)).length>=3?pick('yes'):pick('no');
   if(R.t==='luanwuChoice'){
+    const nearest=aliveSeats(st).filter(s=>s!==seat)
+      .sort((x,y)=>distance(st,seat,x)-distance(st,seat,y))[0];
     const sha=findUsable(p,st,seat,'sha');
-    opt=sha?opts.find(o=>o.id==='sha'):opts.find(o=>o.id==='lose');
+    opt=sha&&(aiStance(st,seat,nearest,b)>-5||p.hp<=1)?pick('sha'):pick('lose');
   }
   if(R.t==='tiaoxin'){
     const sha=findUsable(p,st,seat,'sha');
-    opt=sha?opts.find(o=>o.id==='sha'):opts.find(o=>o.id==='discard');
+    opt=sha&&(aiStance(st,seat,R.from,b)>0||p.hand.length>=4)?pick('sha'):pick('discard');
   }
   if(R.t==='jiedao'){
+    const victim=R.trick&&R.trick.extra&&R.trick.extra.victim;
     const sha=findUsable(p,st,seat,'sha');
-    opt=sha?opts.find(o=>o.id==='sha'):opts.find(o=>o.id==='give');
+    opt=sha&&victim!=null&&aiStance(st,seat,victim,b)>-5?pick('sha'):pick('give');
   }
   const act={type:'choose',option:opt.id,cardIds:[],targets:[]};
   if(pend.needCards&&opt.id!=='no'){
-    const [mn,mx]=pend.needCards;
-    let pool=[...p.hand].sort((a,b)=>cardValue(a)-cardValue(b));
-    if(R.t==='tianxiang')pool=pool.filter(c=>c.suit==='heart');
-    if(R.t==='huogongDiscard')pool=pool.filter(c=>c.suit===R.suit);
-    if(R.t==='guanxing'){
-      act.cardIds=(pend.pool||[]).slice(0,2).map(c=>c.id);
-    }else act.cardIds=pool.slice(0,Math.max(mn,0)).map(c=>c.id);
-    if(act.cardIds.length<mn){ // 牌不够就选不发动
+    const [mn]=pend.needCards;
+    if(pend._aiCardIds)act.cardIds=pend._aiCardIds;
+    else if(R.t==='guanxing'){
+      const pool=[...(pend.pool||[])].sort((x,y)=>cardValue(y)-cardValue(x));
+      act.cardIds=pool.slice(0,Math.ceil(pool.length/2)).map(c=>c.id); // 好牌置顶
+    }else if(R.t==='pindianA'||R.t==='pindianB'){
+      const pool=[...p.hand].sort((x,y)=>(y.num-x.num)||cardValue(x)-cardValue(y));
+      act.cardIds=pool.slice(0,Math.max(mn,0)).map(c=>c.id); // 拼点出大点
+    }else if(R.t==='huogongShow'){
+      const suitCount={};for(const c of p.hand)suitCount[c.suit]=(suitCount[c.suit]||0)+1;
+      const pool=[...p.hand].sort((x,y)=>(suitCount[x.suit]-suitCount[y.suit])||cardValue(x)-cardValue(y));
+      act.cardIds=pool.slice(0,Math.max(mn,0)).map(c=>c.id); // 展示稀有花色，火攻难跟
+    }else{
+      let filter=null;
+      if(R.t==='tianxiang')filter=c=>c.suit==='heart';
+      if(R.t==='huogongDiscard')filter=c=>c.suit===R.suit;
+      if(R.t==='xiangle')filter=c=>BASIC.includes(c.type);
+      act.cardIds=aiLowCards(st,seat,Math.max(mn,0),filter).map(c=>c.id);
+    }
+    if(act.cardIds.length<mn){
       const no=opts.find(o=>o.id==='no');
       if(no)act.option='no';
     }
   }
   if(pend.needTargets&&act.option!=='no'){
-    const [mn]=pend.needTargets;
-    const enemies=aiEnemies(st,seat).map(x=>x.seat);
-    const cand=(pend.targetSeats||aliveSeats(st).filter(s=>s!==seat))
-      .sort((a,b)=>(enemies.includes(b)?1:0)-(enemies.includes(a)?1:0));
-    act.targets=cand.slice(0,mn);
-    if(R.t==='yiji')act.targets=[]; // 遗计自己留
-    if(R.t==='haoshi')act.targets=cand.slice(0,1);
+    const [mn,mx]=pend.needTargets;
+    const cand=pend.targetSeats||aliveSeats(st).filter(s=>s!==seat);
+    const allyFirst=['haoshi','fangquan','jieming','yiji'].includes(R.t)||
+      (R.t==='afterDmg'&&['jieming','yiji'].includes(R.skill))||
+      (R.t==='yinghun'&&act.option==='drawX');
+    const score=s=>{
+      const t=P(st,s);
+      if(allyFirst)return -aiStance(st,seat,s,b)*2-t.hand.length*2+(t.maxHp-t.hp)*3;
+      return aiTargetScore(st,seat,t,b)+(t.hand.length?2:0);
+    };
+    let sorted=[...cand].sort((x,y)=>score(y)-score(x));
+    if(R.t==='qiaobian'&&pend._aiQiaobian)sorted=pend._aiQiaobian;
+    if(R.t==='tuxi')sorted=sorted.filter(s=>P(st,s).hand.length&&aiStance(st,seat,s,b)>-5);
+    const want=R.t==='tuxi'?Math.min(mx||2,sorted.length):
+      R.t==='qiaobian'&&act.option==='draw'?Math.min(2,sorted.length):mn;
+    act.targets=sorted.slice(0,Math.max(want,0));
+    if(R.t==='yiji'&&!allies.length)act.targets=[]; // 没队友遗计自己留
+    if(act.targets.length<mn){
+      const no=opts.find(o=>o.id==='no');
+      if(no)act.option='no';
+    }
   }
+  delete pend._aiCardIds;delete pend._aiQiaobian;
   return act;
 }
 export function aiAction(st,seat){
   const p=P(st,seat);
   if(st.phase==='select'){
     const opts=st.select.options[seat]||[];
-    return opts.length?{type:'select',generalId:opts[Math.floor(Math.random()*opts.length)]}:null;
+    if(!opts.length)return null;
+    const strong={lvbu:3,zhugeliang:3,guojia:3,simayi:2,caocao:2,zhaoyun:2,guanyu:2,
+      zhangfei:2,huanggai:2,sunshangxiang:2,diaochan:2,zhenji:2,huatuo:2,liubei:2};
+    const best=[...opts].sort((x,y)=>{
+      const gx=genById(x),gy=genById(y);
+      const sx=gx.hp*2+gx.skills.length*1.5+(strong[x]||0)+(p.role==='lord'?gx.hp:0);
+      const sy=gy.hp*2+gy.skills.length*1.5+(strong[y]||0)+(p.role==='lord'?gy.hp:0);
+      return sy-sx;
+    })[0];
+    return {type:'select',generalId:best};
   }
+  const b=aiBeliefs(st,seat);
+  const enemies=aiEnemies(st,seat,b),allies=aiAllies(st,seat,b);
+  const stance=t=>aiStance(st,seat,t,b);
   if(st.pending){
     const pend=st.pending;
     if(pend.actor!==seat)return null;
     if(pend.kind==='choose')return aiChoose(st,seat,pend);
     if(pend.kind==='discard'){
-      const sorted=[...p.hand].sort((a,b)=>cardValue(a)-cardValue(b));
+      const sorted=[...p.hand].sort((x,y)=>aiDiscardValue(st,seat,x)-aiDiscardValue(st,seat,y));
       return {type:'discard',cardIds:sorted.slice(0,pend.need).map(c=>c.id)};
     }
     if(pend.kind==='wugu'){
-      const best=[...pend.pool].sort((a,b)=>cardValue(b)-cardValue(a))[0];
+      const best=[...pend.pool].sort((x,y)=>cardValue(y)-cardValue(x))[0];
       return {type:'pick',cardId:best.id};
     }
     if(pend.kind==='wuxie'){
-      const fr=pend.frame;
-      const card=findUsable(p,st,seat,'wuxie');
+      const fr=pend.frame,card=aiResponseCard(st,seat,'wuxie');
       if(!card)return {type:'pass'};
-      const tgt=fr.wuxieTarget;
-      const enemies=aiEnemies(st,seat).map(x=>x.seat);
-      const protect=!fr.negated&&(tgt===seat||!enemies.includes(tgt));
-      const counter=fr.negated&&enemies.includes(tgt);
-      return (protect||counter)?{type:'respond',cardId:card.id}:{type:'pass'};
+      const tgt=fr.wuxieTarget,trick=fr.trick||(fr.card&&fr.card.type);
+      const beneficial=['wuzhong','taoyuan','wugu'].includes(trick);
+      const tgtStance=tgt===seat?-99:stance(tgt);
+      // 有益锦囊：抵消敌人的；有害锦囊：保护自己/队友（含忠臣、内奸前期护主公）
+      const use=beneficial
+        ?(!fr.negated&&tgtStance>5)||(fr.negated&&tgtStance<-5)
+        :(!fr.negated&&tgtStance<-5)||(fr.negated&&tgtStance>5);
+      return use?{type:'respond',cardId:card.id}:{type:'pass'};
     }
     if(pend.kind==='shan'||pend.kind==='shaResp'){
-      const needType=pend.kind==='shan'?'shan':'sha';
-      const card=findUsable(p,st,seat,needType);
+      const card=aiResponseCard(st,seat,pend.kind==='shan'?'shan':'sha');
       return card?{type:'respond',cardId:card.id}:{type:'pass'};
     }
     if(pend.kind==='dying'){
-      const tao=findUsable(p,st,seat,'tao');
-      if(tao&&(pend.target===seat||!aiEnemies(st,seat).some(x=>x.seat===pend.target)))
-        return {type:'respond',cardId:tao.id};
-      if(pend.target===seat){
+      const tgt=pend.target,tao=aiResponseCard(st,seat,'tao');
+      const taoCount=p.hand.filter(c=>canUseAs(st,seat,c,'tao')).length;
+      let save=false;
+      if(tgt===seat)save=true; // 自救优先
+      else if(P(st,tgt).role==='lord')save=p.role==='loyal'||(p.role==='spy'&&aliveSeats(st).length>2);
+      else if(stance(tgt)<-5)save=true; // 救队友
+      else if(stance(tgt)<=5&&taoCount>=2&&(p.role==='loyal'||p.role==='lord'))save=true; // 桃多才救中立
+      if(tao&&save)return {type:'respond',cardId:tao.id};
+      if(tgt===seat){
         const jiu=p.hand.find(c=>c.type==='jiu');
         if(jiu)return {type:'respond',cardId:jiu.id};
       }
@@ -2518,73 +2858,253 @@ export function aiAction(st,seat){
     return {type:'pass'};
   }
   if(st.turnSeat!==seat||st.stage!=='play')return null;
-  const enemies=aiEnemies(st,seat);
   const inRange=enemies.filter(t=>distance(st,seat,t.seat)<=attackRange(st,seat));
-  // 桃/酒
-  const tao=p.hand.find(c=>c.type==='tao');
-  if(tao&&p.hp<p.maxHp)return {type:'play',cardId:tao.id};
-  // 苦肉
-  if(hasSkill(st,seat,'kurou')&&p.hp>2&&p.hand.length<3)return {type:'skill',skill:'kurou'};
-  // 制衡
-  if(hasSkill(st,seat,'zhiheng')&&!p.used.zhiheng&&p.hand.length>=2)
-    return {type:'skill',skill:'zhiheng',cardIds:p.hand.slice(0,2).map(c=>c.id)};
-  // 装备
-  const eq=p.hand.find(c=>equipSlot(c.type));
-  if(eq)return {type:'play',cardId:eq.id};
-  // 无中/桃园/五谷
-  for(const t of ['wuzhong','taoyuan','wugu']){
-    const c=p.hand.find(x=>x.type===t);
-    if(c)return {type:'play',cardId:c.id};
+  const play=(card,as,target,targets)=>({type:'play',cardId:card.id,
+    ...(as?{as}:{}),...(target!=null?{target}:{}),...(targets?{targets}:{})});
+  // 无中生有先摸牌拿信息
+  const wuzhong=p.hand.find(c=>c.type==='wuzhong');
+  if(wuzhong)return play(wuzhong);
+  // 残血先吃桃（满血-1且桃多/手牌超限才吃，留桃救人）
+  const taos=p.hand.filter(c=>c.type==='tao');
+  if(taos.length&&p.hp<p.maxHp&&(p.hp<=p.maxHp-2||taos.length>=2||p.hand.length>handLimit(st,seat)))
+    return play(taos[0]);
+  // 治疗技能：青囊/结姻救残血队友或自己
+  if(hasSkill(st,seat,'qingnang')&&!p.used.qingnang){
+    const red=aiLowCards(st,seat,1,c=>isRed(c)&&c.type!=='tao')[0];
+    const hurt=[p,...allies].filter(t=>t.hp<t.maxHp)
+      .sort((x,y)=>x.hp-y.hp)[0];
+    if(red&&hurt&&(hurt.hp<=2||hurt.seat===seat))
+      return {type:'skill',skill:'qingnang',cardIds:[red.id],targets:[hurt.seat]};
   }
-  // 延时锦囊
+  if(hasSkill(st,seat,'jieyin')&&!p.used.jieyin&&p.hp<p.maxHp&&p.hand.length>=2){
+    const male=allies.find(t=>!FEMALE.has(genOf(t).id)&&t.hp<t.maxHp);
+    const cards=aiLowCards(st,seat,2,c=>c.type!=='tao');
+    if(male&&cards.length===2)
+      return {type:'skill',skill:'jieyin',cardIds:cards.map(c=>c.id),targets:[male.seat]};
+  }
+  // 苦肉：血够、手牌少时摸牌找桃/杀，不把自己苦到濒死
+  if(hasSkill(st,seat,'kurou')&&p.hp>2&&p.hand.length<4)return {type:'skill',skill:'kurou'};
+  if(hasSkill(st,seat,'kurou')&&p.hp===2&&p.hand.length<=1&&taos.length)
+    return {type:'skill',skill:'kurou'};
+  // 制衡弃烂牌
+  if(hasSkill(st,seat,'zhiheng')&&!p.used.zhiheng){
+    const junk=p.hand.filter(c=>aiDiscardValue(st,seat,c)<=5);
+    if(junk.length>=2||(junk.length>=1&&p.hand.length>handLimit(st,seat)))
+      return {type:'skill',skill:'zhiheng',cardIds:junk.slice(0,4).map(c=>c.id)};
+  }
+  // 装备：只换更好的（枭姬换装摸牌、白银狮子被换回血除外）
+  const eqs=p.hand.filter(c=>equipSlot(c.type))
+    .sort((x,y)=>equipValue(y)-equipValue(x));
+  for(const eq of eqs){
+    const slot=equipSlot(eq.type),old=p.equip[slot];
+    if(!old||equipValue(eq)>equipValue(old)+2||
+       (hasSkill(st,seat,'xiaoji')&&equipValue(eq)>=equipValue(old)-4)||
+       (old.type==='baiyin'&&p.hp<p.maxHp))return play(eq);
+  }
+  // 直谏把多余装备给缺该槽的队友摸牌；黄天给主公闪
+  if(hasSkill(st,seat,'zhijian')){
+    for(const eq of eqs){
+      const slot=equipSlot(eq.type);
+      const ally=allies.find(t=>!t.equip[slot]);
+      if(ally&&(p.equip[slot]||equipValue(eq)<=7))
+        return {type:'skill',skill:'zhijian',cardIds:[eq.id],targets:[ally.seat]};
+    }
+  }
+  const lord=lordSeat(st);
+  if(lord!==seat&&lordSkillActive(st,lord,'huangtian')&&p.kingdom==='qun'&&
+     !p.used.huangtian&&(p.role==='loyal'||p.role==='spy')){
+    const give=p.hand.find(c=>c.type==='shandian')||
+      (p.hand.filter(c=>c.type==='shan').length>=2?p.hand.find(c=>c.type==='shan'):null);
+    if(give)return {type:'skill',skill:'huangtian',cardIds:[give.id],targets:[lord]};
+  }
+  // 五谷/桃园（桃园算净收益，不给敌人回血）
+  const wugu=p.hand.find(c=>c.type==='wugu');
+  if(wugu)return play(wugu);
+  const taoyuan=p.hand.find(c=>c.type==='taoyuan');
+  if(taoyuan){
+    let v=p.hp<p.maxHp?10:0;
+    for(const t of st.players){
+      if(!t.alive||t.seat===seat||t.hp>=t.maxHp)continue;
+      const s=stance(t.seat);
+      v+=s<-5?(t.role==='lord'?16:10):s>5?-8:-2;
+    }
+    if(v>4||p.hp===1)return play(taoyuan);
+  }
+  // 延时锦囊：只贴明确敌人（乐不思蜀贴威胁大的，兵粮贴手牌多的）
   for(const t of ['lebusishu','bingliang']){
-    const c=p.hand.find(x=>canUseAs(st,seat,x,t));
-    const tgt=enemies.find(e=>!e.judge.some(j=>j.type===t)&&
-      (t==='lebusishu'||distance(st,seat,e.seat)<=1||hasSkill(st,seat,'qicai')));
-    if(c&&tgt)return {type:'play',cardId:c.id,as:t,target:tgt.seat};
+    const c=aiFindCard(st,seat,t);
+    if(!c)continue;
+    const tgt=enemies.filter(e=>stance(e.seat)>=8&&!e.judge.some(j=>j.type===t)&&
+      (t==='lebusishu'||distance(st,seat,e.seat)<=1||hasSkill(st,seat,'qicai'))&&
+      !(hasSkill(st,e.seat,'weimu')&&isBlack(c)))
+      .sort((x,y)=>aiTargetScore(st,seat,y,b)-aiTargetScore(st,seat,x,b))[0];
+    if(tgt)return play(c,t,tgt.seat);
   }
   const shandian=p.hand.find(c=>c.type==='shandian');
-  if(shandian&&p.hp>=3&&!p.judge.some(c=>c.type==='shandian'))
-    return {type:'play',cardId:shandian.id};
-  // 拆/顺/决斗/火攻/借刀
-  for(const t of ['chai','shun','juedou','huogong']){
-    const c=p.hand.find(x=>canUseAs(st,seat,x,t));
+  if(shandian&&p.hp>=3&&!p.judge.some(c=>c.type==='shandian'))return play(shandian);
+  // 拆/顺：按区域价值选目标（优先敌装备/队友判定区，其次手牌）
+  for(const t of ['chai','shun']){
+    const c=aiFindCard(st,seat,t);
     if(!c)continue;
-    const tgt=enemies.find(e=>
-      t==='shun'?distance(st,seat,e.seat)<=1||hasSkill(st,seat,'qicai'):
-      t==='huogong'?e.hand.length>0:allCardsOf(e).length>0);
-    if(tgt)return {type:'play',cardId:c.id,as:t,target:tgt.seat};
+    const best=aiBestChaiShun(st,seat,t,c,b);
+    if(best)return play(c,t,best.t.seat);
   }
+  // 决斗：手牌/杀占优时打残血敌人；反贼优先决斗主公
+  const juedou=aiFindCard(st,seat,'juedou');
+  if(juedou){
+    const mySha=p.hand.filter(c=>canUseAs(st,seat,c,'sha')).length;
+    const tgt=enemies.filter(e=>stance(e.seat)>0&&
+      !(hasSkill(st,e.seat,'kongcheng')&&!e.hand.length)&&
+      !(hasSkill(st,e.seat,'weimu')&&isBlack(juedou)))
+      .sort((x,y)=>aiTargetScore(st,seat,y,b)-aiTargetScore(st,seat,x,b))[0];
+    if(tgt&&(mySha>=2||tgt.hand.length<=2||tgt.hp===1)&&(p.hp>1||mySha>=2))
+      return play(juedou,'juedou',tgt.seat);
+  }
+  // 火攻：打残血/手牌少的敌人
+  const huogong=aiFindCard(st,seat,'huogong');
+  if(huogong&&p.hand.length>=2){
+    const tgt=enemies.filter(e=>stance(e.seat)>0&&e.hand.length>0&&
+      !(hasSkill(st,e.seat,'weimu')&&isBlack(huogong)))
+      .sort((x,y)=>(x.hp-y.hp)||(x.hand.length-y.hand.length))[0];
+    if(tgt&&(tgt.hp<=2||new Set(p.hand.map(c=>c.suit)).size>=3))
+      return play(huogong,'huogong',tgt.seat);
+  }
+  // 借刀杀人：持刀者与被杀者都选敌人（反贼借刀砍主公）
   const jiedao=p.hand.find(c=>c.type==='jiedao');
   if(jiedao){
-    const holder=enemies.find(e=>e.equip.weapon);
-    const victim=enemies.find(e=>holder&&e.seat!==holder.seat);
-    if(holder&&victim)return {type:'play',cardId:jiedao.id,targets:[holder.seat,victim.seat]};
+    let best=null;
+    for(const holder of st.players){
+      if(!holder.alive||holder.seat===seat||!holder.equip.weapon)continue;
+      for(const victim of enemies){
+        if(victim.seat===holder.seat||stance(victim.seat)<=0)continue;
+        const v=aiTargetScore(st,seat,victim,b)+(stance(holder.seat)>0?4:-2);
+        if(!best||v>best.v)best={holder,victim,v};
+      }
+    }
+    if(best)return play(jiedao,null,null,[best.holder.seat,best.victim.seat]);
   }
-  // 铁索：横置敌人或重铸
-  const tiesuo=p.hand.find(c=>canUseAs(st,seat,c,'tiesuo'));
+  // 铁索连环：能连两个敌人且有火攻/火杀才连，否则重铸摸牌
+  const tiesuo=aiFindCard(st,seat,'tiesuo');
   if(tiesuo){
-    const tg=enemies.filter(e=>!e.chained).slice(0,2).map(e=>e.seat);
-    return {type:'play',cardId:tiesuo.id,as:'tiesuo',targets:tg};
+    const tg=enemies.filter(e=>stance(e.seat)>5&&!e.chained).slice(0,2);
+    const hasFire=p.hand.some(c=>c.type==='huosha'||c.type==='huogong');
+    if(tg.length===2&&(hasFire||tg.every(t=>t.hp<=2)))
+      return play(tiesuo,'tiesuo',null,tg.map(t=>t.seat));
+    return play(tiesuo,'tiesuo',null,[]);
   }
-  // 南蛮/万箭
+  // 南蛮/万箭：净收益为正才放
   for(const t of ['nanman','wanjian']){
     const c=p.hand.find(x=>x.type===t);
-    if(c&&enemies.length>=2)return {type:'play',cardId:c.id};
+    if(c&&aiAoeValue(st,seat,t,b)>=(p.role==='rebel'&&P(st,lord).hp<=2?6:10))return play(c);
   }
-  // 酒+杀
-  const shaCard=p.hand.find(c=>canUseAs(st,seat,c,'sha'));
-  const jiu=p.hand.find(c=>c.type==='jiu');
-  if(jiu&&shaCard&&inRange.length&&!st.jiuUsed)return {type:'play',cardId:jiu.id};
-  if(shaCard&&inRange.length&&st.shaCount<shaLimit(st,seat)){
-    const as=isShaType(shaCard.type)?shaCard.type:'sha';
-    return {type:'play',cardId:shaCard.id,as,target:inRange[0].seat};
+  // 杀：目标评分（残血/威胁/距离/防具克制），酒只用在能收割/打主公时
+  const shaCands=p.hand.filter(c=>canUseAs(st,seat,c,'sha'));
+  if(shaCands.length&&inRange.length&&st.shaCount<shaLimit(st,seat)){
+    let best=null;
+    for(const t of inRange){
+      if(hasSkill(st,t.seat,'kongcheng')&&!t.hand.length)continue; // 空城杀不了
+      if(p.role==='rebel'&&t.role!=='lord'&&stance(t.seat)<8&&t.hp>1&&shaCands.length<2)continue; // 反贼不乱打中立（怕误伤同伙），杀多时可试探
+      for(const c of shaCands){
+        const as=isShaType(c.type)?c.type:'sha';
+        let v=aiTargetScore(st,seat,t,b)-cardValue(c)*0.3;
+        const armor=t.equip.armor&&t.equip.armor.type;
+        const qinggang=p.equip.weapon&&p.equip.weapon.type==='qinggang';
+        if(!qinggang){
+          if(armor==='renwang'&&isBlack(c))v-=40;
+          if(armor==='tengjia'&&as==='sha')v-=40;
+          if(armor==='bagua')v-=6;
+          if(armor==='baiyin')v-=3;
+        }
+        if(as==='huosha'&&t.chained)v+=10;
+        if(as==='huosha'&&armor==='tengjia')v+=8;
+        if(hasSkill(st,t.seat,'xiangle'))v-=4;
+        if(!best||v>best.v)best={t,c,as,v};
+      }
+    }
+    if(best&&best.v>0){
+      const jiu=p.hand.find(c=>c.type==='jiu');
+      if(jiu&&!st.jiuUsed&&(best.t.hp<=2||best.t.role==='lord'||
+         (best.t.hp===3&&best.t.hand.length<=1)))return play(jiu);
+      return play(best.c,best.as,best.t.seat);
+    }
   }
-  // 仁德给牌
-  if(hasSkill(st,seat,'rende')&&p.hand.length>handLimit(st,seat)){
-    const ally=st.players.find(x=>x.alive&&x.seat!==seat&&!enemies.includes(x));
-    if(ally)return {type:'skill',skill:'rende',cardIds:[p.hand[0].id],targets:[ally.seat]};
+  // 主动技能：离间/反间/挑衅/强袭/驱虎/天义/乱武/缔盟/乱击/蛊惑
+  const low1=aiLowCards(st,seat,1,c=>c.type!=='tao')[0];
+  if(hasSkill(st,seat,'lijian')&&!p.used.lijian&&low1){
+    const males=enemies.filter(t=>stance(t.seat)>0&&!FEMALE.has(genOf(t).id));
+    if(males.length>=2)
+      return {type:'skill',skill:'lijian',cardIds:[low1.id],
+        targets:[males[0].seat,males[1].seat]};
   }
+  if(hasSkill(st,seat,'fanjian')&&!p.used.fanjian&&p.hand.length>=3){
+    const tgt=enemies.find(t=>stance(t.seat)>5);
+    if(tgt)return {type:'skill',skill:'fanjian',cardIds:[],targets:[tgt.seat]};
+  }
+  if(hasSkill(st,seat,'tiaoxin')&&!p.used.tiaoxin){
+    const tgt=enemies.find(t=>stance(t.seat)>5&&
+      distance(st,t.seat,seat)<=attackRange(st,t.seat));
+    if(tgt&&(p.hand.some(c=>canUseAs(st,seat,c,'shan'))||tgt.hand.length<=1))
+      return {type:'skill',skill:'tiaoxin',cardIds:[],targets:[tgt.seat]};
+  }
+  if(hasSkill(st,seat,'qiangxi')&&!p.used.qiangxi&&inRange.length){
+    const tgt=inRange.find(t=>stance(t.seat)>0);
+    const weaponCard=p.hand.find(c=>WEAPON_RANGE[c.type]&&
+      (!p.equip.weapon||equipValue(c)<=equipValue(p.equip.weapon)));
+    if(tgt&&weaponCard)
+      return {type:'skill',skill:'qiangxi',cardIds:[weaponCard.id],targets:[tgt.seat]};
+    if(tgt&&p.hp>=3&&tgt.hp<=2)
+      return {type:'skill',skill:'qiangxi',cardIds:[],targets:[tgt.seat]};
+  }
+  const bigCard=p.hand.some(c=>c.num>=10);
+  if(hasSkill(st,seat,'quhu')&&!p.used.quhu&&bigCard){
+    const tgt=enemies.find(t=>stance(t.seat)>5&&t.hp>p.hp);
+    if(tgt)return {type:'skill',skill:'quhu',cardIds:[],targets:[tgt.seat]};
+  }
+  if(hasSkill(st,seat,'tianyi')&&!p.used.tianyi&&bigCard&&shaCands.length){
+    const tgt=enemies.find(t=>stance(t.seat)>0);
+    if(tgt)return {type:'skill',skill:'tianyi',cardIds:[],targets:[tgt.seat]};
+  }
+  if(hasSkill(st,seat,'luanwu')&&!p.flags.luanwuUsed&&p.role!=='loyal'&&
+     !(p.role==='spy'&&!aiSpyLate(st))){
+    if(aiAoeValue(st,seat,'nanman',b)>=14)return {type:'skill',skill:'luanwu',cardIds:[],targets:[]};
+  }
+  if(hasSkill(st,seat,'dimeng')&&!p.used.dimeng){
+    const ally=allies.find(t=>t.hand.length<=1);
+    const enemy=enemies.find(t=>stance(t.seat)>5&&t.hand.length>=4);
+    if(ally&&enemy){
+      const diff=Math.abs(ally.hand.length-enemy.hand.length);
+      const cards=aiLowCards(st,seat,diff,c=>c.type!=='tao');
+      if(cards.length===diff)
+        return {type:'skill',skill:'dimeng',cardIds:cards.map(c=>c.id),
+          targets:[ally.seat,enemy.seat]};
+    }
+  }
+  if(hasSkill(st,seat,'luanji')&&aiAoeValue(st,seat,'wanjian',b)>=10){
+    const bySuit={};
+    for(const c of aiLowCards(st,seat,99,c=>c.type!=='tao'&&c.type!=='shan'))
+      (bySuit[c.suit]=bySuit[c.suit]||[]).push(c);
+    const pair=Object.values(bySuit).find(cs=>cs.length>=2);
+    if(pair)return {type:'skill',skill:'luanji',cardIds:pair.slice(0,2).map(c=>c.id),targets:[]};
+  }
+  if(hasSkill(st,seat,'guhuo')&&p.hand.length>=4){
+    const junk=aiLowCards(st,seat,1,c=>!['tao','wuxie'].includes(c.type)&&
+      !isShaType(c.type)&&cardValue(c)<=5)[0];
+    if(junk)return {type:'skill',skill:'guhuo',cardIds:[junk.id],targets:[]};
+  }
+  // 仁德：给队友牌（残血时给两张回血，手牌超限时分牌）
+  if(hasSkill(st,seat,'rende')&&allies.length){
+    const ally=[...allies].sort((x,y)=>x.hand.length-y.hand.length)[0];
+    if(p.hp<p.maxHp&&!p.flags.rendeHealed&&(p.flags.rendeGiven||0)<2&&p.hand.length>=2){
+      const cards=aiLowCards(st,seat,2-(p.flags.rendeGiven||0));
+      return {type:'skill',skill:'rende',cardIds:cards.map(c=>c.id),targets:[ally.seat]};
+    }
+    if(p.hand.length>handLimit(st,seat)){
+      const cards=aiLowCards(st,seat,p.hand.length-handLimit(st,seat));
+      return {type:'skill',skill:'rende',cardIds:cards.map(c=>c.id),targets:[ally.seat]};
+    }
+  }
+  // 最后：血不满且桃有富余就吃掉
+  if(taos.length&&p.hp<p.maxHp&&taos.length>=2)return play(taos[0]);
   return {type:'endPlay'};
 }
 export function pumpStep(st,isControlled){
