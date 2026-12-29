@@ -86,6 +86,7 @@ button:disabled{opacity:.45}
 #players{position:absolute;inset:0}
 #chainlayer{position:absolute;inset:0;z-index:3;pointer-events:none}
 #chainlayer svg{width:100%;height:100%;display:block;overflow:visible}
+body.targeting #center,body.targeting #center *,body.targeting #chainlayer{pointer-events:none!important}
 .chainline{fill:none;stroke:#c39bd3;stroke-width:5;stroke-linecap:round;stroke-dasharray:11 7;opacity:.92;filter:drop-shadow(0 0 5px rgba(155,89,182,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.8));animation:chainFlow .7s linear infinite}
 .chainline2{fill:none;stroke:#6c3483;stroke-width:8;stroke-linecap:round;opacity:.45}
 .chainicon{font-size:19px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.9))}
@@ -379,9 +380,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.7';</script>
-<script src="js/mqtt.js?v=2026-12-29.7"></script>
-<script src="js/transport.js?v=2026-12-29.7"></script>
+<script>window.SG_VERSION='2026-12-29.8';</script>
+<script src="js/mqtt.js?v=2026-12-29.8"></script>
+<script src="js/transport.js?v=2026-12-29.8"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -1082,7 +1083,7 @@ function modeText(){
   else if(mode.type==='skill')parts.push('技能【'+mode.name+'】');
   else if(mode.type==='choose'&&mode.desc)parts.push(mode.desc);
   if(mode.hint)parts.push(mode.hint);
-  if(mode.needC[1]>0)parts.push('选牌 '+selCards().length+'/'+rangeText(mode.needC)+' 张（点手牌）');
+  if(mode.type!=='play'&&mode.needC[1]>0)parts.push('选牌 '+selCards().length+'/'+rangeText(mode.needC)+' 张（点手牌）');
   if(mode.needT[1]>0){
     var names=selTargets.map(function(seat,i){return (i+1)+'.'+S.game.players[seat].name}).join('、');
     parts.push('选目标 '+selTargets.length+'/'+rangeText(mode.needT)+' 人'+(names?'：'+names:'（点桌边玩家，可再点取消）'));
@@ -1167,6 +1168,7 @@ function render(){
   $('room').classList.add('hidden');$('game').classList.remove('hidden');
   var g=S.game, m=me();
   pruneSelection();ensureChooseMode();
+  document.body.classList.toggle('targeting',!!(mode&&mode.needT&&mode.needT[1]>0));
   // 横幅
   var banner='';
   if(g.phase==='over')banner='🏆 '+(g.winner==='lord'?'主公与忠臣获胜！':g.winner==='rebel'?'反贼获胜！':g.winner==='renegade'?'内奸获胜！':'对局结束');
@@ -1308,8 +1310,11 @@ function confirmMode(){
   }
 }
 function modeButtons(box){
-  box.appendChild(btn('确认（牌 '+selCards().length+'/'+rangeText(mode.needC)
-    +' · 目标 '+selTargets.length+'/'+rangeText(mode.needT)+'）',confirmMode,'gold'));
+  var nc=selCards().length,nt=selTargets.length;
+  var ok=nc>=mode.needC[0]&&nc<=mode.needC[1]&&nt>=mode.needT[0]&&nt<=mode.needT[1];
+  var cb=btn('确认（牌 '+nc+'/'+rangeText(mode.needC)
+    +' · 目标 '+nt+'/'+rangeText(mode.needT)+'）',confirmMode,'gold');
+  cb.disabled=!ok;box.appendChild(cb);
   if(!mode.implicit)box.appendChild(btn('取消',function(){mode=null;selTargets=[];render()},'sec'));
 }
 function renderChooseActions(box,pend,sel){
@@ -1346,8 +1351,10 @@ function enterPlay(card,as,cardIds){
   if(['sha','huosha','leisha'].indexOf(as)>=0&&m&&m.equip&&m.equip.weapon&&m.equip.weapon.type==='fangtian'&&m.hand&&m.hand.length===1){
     r=[1,3];hint='方天画戟：这张杀是最后一张手牌，可选1-3名目标';
   }
+  var nCards=cardIds?cardIds.length:1;
+  infoSeat=null;
   mode={type:'play',cardId:card.id,cardIds:cardIds||null,as:as,
-        needC:[0,0],needT:r,hint:hint,allowSelf:as==='tiesuo'};
+        needC:[nCards,nCards],needT:r,hint:hint,allowSelf:as==='tiesuo'};
   selTargets=[];render();
 }
 function renderActions(){
