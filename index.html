@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.19) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.20) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -285,7 +285,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-30.19) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-30.20) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -512,16 +512,16 @@ body.ingame #voicebar{right:calc(8px + var(--sar));top:calc(44px + var(--sat))}
 /* ---------- 台词气泡 / 特效层 ---------- */
 #fxlayer,#bubblelayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #fxlayer{z-index:11}#bubblelayer{z-index:16}
-.linebubble{position:absolute;transform:translate(-50%,-100%);max-width:190px;min-width:56px;
- background:rgba(255,250,235,.96);color:#2b2118;border:2px solid #c9973f;border-radius:12px;
- padding:6px 10px;font-size:13px;font-weight:700;line-height:1.35;text-align:center;
- box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;animation:bubbleIn .22s ease-out}
-.linebubble:after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-7px;
- border:7px solid transparent;border-top-color:#c9973f;border-bottom:0}
+.linebubble{position:absolute;transform:translate(-50%,-100%);max-width:200px;min-width:64px;
+ background:linear-gradient(180deg,#f7ecd2,#ecd9ae 55%,#e2c98f);color:#3a2a16;
+ border:2px solid #8a6a34;border-radius:4px;outline:1px solid rgba(122,90,40,.55);outline-offset:-5px;
+ padding:8px 14px;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:14px;font-weight:700;line-height:1.4;text-align:center;
+ box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 0 18px rgba(160,120,50,.35);pointer-events:none;animation:bubbleIn .22s ease-out}
+.linebubble:before,.linebubble:after{content:"";position:absolute;top:3px;bottom:3px;width:5px;
+ background:linear-gradient(180deg,#a8842f,#6e5220 50%,#a8842f);border-radius:3px}
+.linebubble:before{left:2px}.linebubble:after{right:2px;left:auto;bottom:3px;margin:0;border:0}
+.linebubble.death{background:linear-gradient(180deg,#4a3a30,#33261e);color:#f0e2c8;border-color:#7e2a1e;outline-color:rgba(160,60,40,.5)}
 .linebubble.below{transform:translate(-50%,0)}
-.linebubble.below:after{bottom:auto;top:-9px;border-top-color:transparent;border-bottom-color:#c9973f}
-.linebubble.death{background:rgba(40,34,30,.95);color:#f0e6d8;border-color:#8a2a20}
-.linebubble.death:after{border-top-color:#8a2a20}
 @keyframes bubbleIn{from{opacity:0;transform:translate(-50%,-88%) scale(.8)}to{opacity:1}}
 .linebubble.below{animation-name:bubbleInB}
 @keyframes bubbleInB{from{opacity:0;transform:translate(-50%,12%) scale(.8)}to{opacity:1}}
@@ -844,7 +844,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
   </div>
   <div class="card"><div class="row">
     <button id="statsbtn" class="gold">📊 我的战绩</button>
-    <button type="button" class="sec" data-toggle="lines">💬 台词气泡：开</button>
+    <button type="button" class="sec" data-toggle="lines">💬 台词气泡：开</button><button type="button" class="sec" data-toggle="linevoice">🔊 台词朗读：关</button>
     <button type="button" class="sec" data-toggle="fx">✨ 特效：开</button>
   </div></div>
   <div class="card" style="font-size:13px;line-height:1.7;color:#cbbfa5">
@@ -862,7 +862,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
   </div>
   <div id="voicestatus">默认不开麦。点「开麦加入语音」浏览器会请求麦克风权限；「静音所有人」只是你自己听不见别人，不会关任何人的麦。</div>
   <div id="voiceaudios" style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden"></div>
-  <div class="row" style="margin-top:7px"><button type="button" class="sec" data-toggle="lines">💬 台词气泡：开</button><button type="button" class="sec" data-toggle="fx">✨ 特效：开</button></div>
+  <div class="row" style="margin-top:7px"><button type="button" class="sec" data-toggle="lines">💬 台词气泡：开</button><button type="button" class="sec" data-toggle="linevoice">🔊 台词朗读：关</button><button type="button" class="sec" data-toggle="fx">✨ 特效：开</button></div>
   <details id="voicediag" style="margin-top:6px;font-size:12px;color:#b8a888"><summary>语音诊断（没声音时展开截图发我）</summary><div id="voicediagbody" style="white-space:pre-wrap;line-height:1.6;margin-top:4px">未加入语音</div></details>
 </div>
 
@@ -935,10 +935,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-30.19';</script>
-<script src="js/mqtt.js?v=2026-12-30.19"></script>
-<script src="js/transport.js?v=2026-12-30.19"></script>
-<script src="js/lines.js?v=2026-12-30.19"></script>
+<script>window.SG_VERSION='2026-12-30.20';</script>
+<script src="js/mqtt.js?v=2026-12-30.20"></script>
+<script src="js/transport.js?v=2026-12-30.20"></script>
+<script src="js/lines.js?v=2026-12-30.20"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -2234,7 +2234,7 @@ announceUI();
 // ================= v.17 战绩 / 台词气泡 / 攻击受击特效 =================
 // 特效开关 sg_fx（默认开）、台词开关 sg_lines（默认开），均存 localStorage。
 var SGFX={on:localStorage.getItem('sg_fx')!=='0'};
-var SGLINES={on:localStorage.getItem('sg_lines')!=='0',queue:[],speaking:false,lastSeq:0,seeded:false};
+var SGLINES={on:localStorage.getItem('sg_lines')!=='0',voice:localStorage.getItem('sg_line_voice')==='1',queue:[],speaking:false,lastSeq:0,seeded:false}; // 朗读默认关，气泡默认开
 var HP_PREV={},HP_FX={},DEAD_AT={},PREV_ALIVE=null;
 function syncToggleBtns(){
   document.body.classList.toggle('fx-off',!SGFX.on); // 回合火焰等 CSS 特效随 sg_fx
@@ -2242,6 +2242,8 @@ function syncToggleBtns(){
     b.textContent='✨ 特效：'+(SGFX.on?'开':'关')});
   Array.prototype.forEach.call(document.querySelectorAll('[data-toggle="lines"]'),function(b){
     b.textContent='💬 台词气泡：'+(SGLINES.on?'开':'关')});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-toggle="linevoice"]'),function(b){
+    b.textContent='🔊 台词朗读：'+(SGLINES.voice?'开':'关')});
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'),function(b){
   b.onclick=function(){
@@ -2249,6 +2251,10 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'),function
       SGFX.on=!SGFX.on;localStorage.setItem('sg_fx',SGFX.on?'1':'0');
       if(!SGFX.on){var l=$('fxlayer');if(l)l.innerHTML=''}
       toast('特效已'+(SGFX.on?'开启':'关闭'));
+    }else if(b.getAttribute('data-toggle')==='linevoice'){
+      SGLINES.voice=!SGLINES.voice;localStorage.setItem('sg_line_voice',SGLINES.voice?'1':'0');
+      if(!SGLINES.voice){SGLINES.queue=[];if(SGLINES.speaking&&window.speechSynthesis)speechSynthesis.cancel();SGLINES.speaking=false}
+      toast('台词朗读已'+(SGLINES.voice?'开启':'关闭'));
     }else{
       SGLINES.on=!SGLINES.on;localStorage.setItem('sg_lines',SGLINES.on?'1':'0');
       if(!SGLINES.on){var bl=$('bubblelayer');if(bl)bl.innerHTML='';
@@ -2562,14 +2568,16 @@ function fxArc(seatA,seatB){
   setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},900);
 }
 
-// ---------- 台词气泡 + 朗读队列（受播报开关 ANN 控制，不阻塞出牌） ----------
+// ---------- 台词气泡（默认开）+ 朗读队列（单独开关默认关，不阻塞出牌） ----------
 function lineTextFor(g,seat,kind,skillName){
   if(!window.SG_LINES||!g||seat==null)return null;
   var p=g.players[seat];if(!p||!p.general)return null;
   var entry=window.SG_LINES[p.general];
   if(!entry)return null;
   if(kind==='death')return entry.death||null;
-  if(kind==='skill'&&entry.skills)return entry.skills[skillName]||null;
+  if(kind==='skill'&&entry.skills){var v=entry.skills[skillName];
+    if(Array.isArray(v))return v[Math.floor(Math.random()*v.length)]||null; // 原版两句随机
+    return v||null}
   return null;
 }
 function lineBubble(seat,text,isDeath){
@@ -2591,7 +2599,7 @@ function lineBubble(seat,text,isDeath){
   setTimeout(function(){if(b.parentNode)b.parentNode.removeChild(b)},3000);
 }
 function lineSpeak(text,isDeath){
-  if(!SGLINES.on||!text)return;
+  if(!SGLINES.on||!SGLINES.voice||!text)return; // 默认只气泡不朗读
   SGLINES.queue.push({text:text,death:!!isDeath});
   while(SGLINES.queue.length>3){
     var idx=-1;
@@ -2602,7 +2610,7 @@ function lineSpeak(text,isDeath){
 }
 function lineSpeakNext(){
   if(SGLINES.speaking||!SGLINES.queue.length)return;
-  if(!ANN.on||!window.speechSynthesis){SGLINES.queue=[];return}
+  if(!SGLINES.voice||!window.speechSynthesis){SGLINES.queue=[];return}
   var item=SGLINES.queue.shift();
   SGLINES.speaking=true;
   var done=function(){
@@ -2622,7 +2630,7 @@ function lineEvent(g,seat,kind,skillName){
   var text=lineTextFor(g,seat,kind,skillName);
   if(!text)return;
   lineBubble(seat,text,kind==='death');
-  lineSpeak(text,kind==='death');
+  if(!/^（.*）$/.test(text))lineSpeak(text,kind==='death'); // 琴声/马蹄声只显示不朗读
 }
 
 // ---------- 事件驱动：攻击/受击特效 + 台词（seq 去重，首次进局不补播历史） ----------
