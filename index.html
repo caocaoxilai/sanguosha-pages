@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.13) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-29.14) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -280,7 +280,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-29.13) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-29.14) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -573,9 +573,9 @@ body.targeting #actions button{pointer-events:auto!important}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.13';</script>
-<script src="js/mqtt.js?v=2026-12-29.13"></script>
-<script src="js/transport.js?v=2026-12-29.13"></script>
+<script>window.SG_VERSION='2026-12-29.14';</script>
+<script src="js/mqtt.js?v=2026-12-29.14"></script>
+<script src="js/transport.js?v=2026-12-29.14"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -792,7 +792,9 @@ function pumpStageQueue(){
     STAGE.items.push(ev);
     if(STAGE.items.length>6)STAGE.items=STAGE.items.slice(-6);
     STAGE.holdUntil=now+stageHoldMs(ev);
+    announceForShow(ev); // 播报与中央展示对齐：牌升为大卡的同一刻才开口念牌名
   }
+  updatePace();
   if(STAGE.timer){clearTimeout(STAGE.timer);STAGE.timer=null}
   if(STAGE.queue.length){
     STAGE.timer=setTimeout(function(){
@@ -809,6 +811,8 @@ function fastForwardStage(){
   }
   STAGE.holdUntil=0;
   if(STAGE.timer){clearTimeout(STAGE.timer);STAGE.timer=null}
+  announceFastForward(); // 自己要响应：播报同步快进，关键牌立刻念、不被旧播报堵住
+  updatePace();
 }
 function seatFlyVars(seat,g,mainEl){
   // 入场动画起点：出牌者头像的实际屏幕位置（FLIP 式坐标差），牌从头像飞到中央。
@@ -1713,14 +1717,24 @@ function clickPlayer(seat){
 // ================= 出牌语音播报（预录低沉男声，只念牌名） =================
 // 事件流来自服务端（seq 单调递增），按 seq 去重，每事件只播一次；用途说明只走文字。
 // 只播牌名，不播谁出的；音频走 /voice/ 路由按需加载并缓存，加载失败才用 speechSynthesis 兜底。
-var ANN={on:localStorage.getItem('sg_announce')!=='0',lastSeq:0,prevStarted:null,queue:[],speaking:false,unlocked:false,audio:null,cache:{}};
+var ANN={on:localStorage.getItem('sg_announce')!=='0',lastSeq:0,prevStarted:null,queue:[],speaking:false,unlocked:false,audio:null,cache:{},timer:null};
+// 关键牌播报永不丢弃；积压时只跳过非关键牌（如装备/普通锦囊），并加速播放追赶。
+var ANN_KEY={sha:1,huosha:1,leisha:1,wuxie:1,tao:1,lebusishu:1};
 function announceClipOf(ev){
   if(!ev)return null;
-  if(ev.kind==='card')return {key:'card:'+ev.card,text:CARD_NAME[ev.card]||ev.card};
-  if(ev.kind==='dying')return {key:'phrase:濒死求桃',text:'濒死求桃'};
-  if(ev.kind==='death')return {key:'phrase:阵亡',text:'阵亡'};
-  if(ev.kind==='win')return {key:'phrase:'+(ev.text||''),text:ev.text||''};
+  if(ev.kind==='card')return {key:'card:'+ev.card,card:ev.card,text:CARD_NAME[ev.card]||ev.card,seq:ev.seq,at:Date.now(),ready:false,keyCard:!!ANN_KEY[ev.card]};
+  if(ev.kind==='dying')return {key:'phrase:濒死求桃',text:'濒死求桃',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
+  if(ev.kind==='death')return {key:'phrase:阵亡',text:'阵亡',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
+  if(ev.kind==='win')return {key:'phrase:'+(ev.text||''),text:ev.text||'',seq:ev.seq,at:Date.now(),ready:true,keyCard:true};
   return null;
+}
+// AI 节奏节流：把展示+播报积压暴露给房主 Room（js/room.js），AI 步进间隔随积压放慢；
+// 播报关闭时 extra=0，AI 恢复原速度。真人出牌走 action 消息，不受节流影响。
+function updatePace(){
+  var backlog=STAGE.queue.length+ANN.queue.length+(ANN.speaking?1:0);
+  var extra=ANN.on?Math.min(2400,backlog*450):0;
+  window.__SG_PACE_EXTRA_MS=extra;
+  window.__SG_PACE_STATE={stage:STAGE.queue.length,ann:ANN.queue.length,speaking:ANN.speaking,extra:extra,on:ANN.on};
 }
 function zhVoice(){
   if(!window.speechSynthesis)return null;
@@ -1737,29 +1751,64 @@ function speakFallback(text,done){
   speechSynthesis.speak(u);
 }
 function speakNext(){
+  updatePace();
   if(ANN.speaking||!ANN.queue.length)return;
-  var item=ANN.queue.shift();
+  var item=ANN.queue[0];
+  // 牌名播报等对应卡牌升为中央大卡（announceForShow 置 ready）才开口，与展示同步；
+  // 兜底：等超过 2.6 秒还没等到展示（无对应 show 事件）就直接念，不无限堵队列。
+  if(!item.ready&&Date.now()-item.at<2600){
+    if(!ANN.timer)ANN.timer=setTimeout(function(){ANN.timer=null;speakNext()},300);
+    return;
+  }
+  ANN.queue.shift();
   ANN.speaking=true;
   var done=function(){ANN.speaking=false;ANN.audio=null;speakNext()};
   var a=ANN.cache[item.key];
   if(!a){a=new Audio('voice/'+item.key.replace(':','_')+'.mp3');a.preload='auto';ANN.cache[item.key]=a}
   ANN.audio=a;
   try{a.currentTime=0}catch(e){}
+  // 积压加速追赶：队列越长念得越快（关键牌也只是加速、绝不跳过）
+  try{a.playbackRate=ANN.queue.length>=3?1.5:(ANN.queue.length>=1?1.3:1)}catch(e){}
   a.onended=done;
   a.onerror=function(){speakFallback(item.text,done)};
   var p=a.play();
   if(p&&p.catch)p.catch(function(){speakFallback(item.text,done)});
+  updatePace();
 }
 function speakClip(item){
   if(!ANN.on||!item||!item.text)return;
-  // 连续出牌不叠音：积压超过一句时打断旧的，只播最新
-  if(ANN.speaking&&ANN.queue.length>=1){
-    ANN.queue=[];
-    if(ANN.audio){try{ANN.audio.pause()}catch(e){}}
-    if(window.speechSynthesis)speechSynthesis.cancel();
-    ANN.speaking=false;
+  if(item.ready==null)item.ready=true;
+  if(item.at==null)item.at=Date.now();
+  ANN.queue.push(item);
+  // 积压治理：队列超过 3 条时从最旧的非关键牌开始跳过，关键牌（杀/无懈/桃/乐不思蜀/短语）全保留
+  while(ANN.queue.length>3){
+    var idx=-1;
+    for(var i=0;i<ANN.queue.length;i++){if(!ANN.queue[i].keyCard){idx=i;break}}
+    if(idx<0)break;
+    ANN.queue.splice(idx,1);
   }
-  ANN.queue.push(item);speakNext();
+  speakNext();
+}
+// 中央展示升牌时调用：把与这张牌对应的播报置 ready 并立即尝试开口。
+// 引擎里播报事件 seq 紧挨在 show 事件之前（emit card 后 showCards），按 seq 邻近+牌型匹配。
+function announceForShow(ev){
+  if(!ANN.on||!ev)return;
+  var type=ev.cards&&ev.cards[0]&&ev.cards[0].type;
+  for(var i=0;i<ANN.queue.length;i++){
+    var it=ANN.queue[i];
+    if(it.ready)continue;
+    if(it.seq!=null&&ev.seq!=null&&it.seq<ev.seq&&ev.seq-it.seq<=3&&(!type||it.card===type)){
+      it.ready=true;break;
+    }
+  }
+  speakNext();
+}
+// 自己响应快进：旧的非关键播报跳过，关键牌全部置 ready 立刻念（加速追赶），不堵响应判断。
+function announceFastForward(){
+  if(!ANN.on)return;
+  ANN.queue=ANN.queue.filter(function(it){return it.keyCard});
+  for(var i=0;i<ANN.queue.length;i++)ANN.queue[i].ready=true;
+  speakNext();
 }
 function processAnnounce(){
   if(!S)return;
@@ -1777,9 +1826,9 @@ function announceUI(){$('announcebtn').textContent=ANN.on?'🔊 播报：开':'�
 $('announcebtn').onclick=function(){
   ANN.on=!ANN.on;
   localStorage.setItem('sg_announce',ANN.on?'1':'0');
-  if(!ANN.on){ANN.queue=[];ANN.speaking=false;if(ANN.audio)try{ANN.audio.pause()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel()}
-  if(ANN.on)speakClip({key:'phrase:播报已开启',text:'播报已开启'});
-  announceUI();
+  if(!ANN.on){ANN.queue=[];ANN.speaking=false;if(ANN.timer){clearTimeout(ANN.timer);ANN.timer=null}if(ANN.audio)try{ANN.audio.pause()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel()}
+  if(ANN.on)speakClip({key:'phrase:播报已开启',text:'播报已开启',keyCard:true});
+  announceUI();updatePace(); // 关播报即解除 AI 节流，恢复原速度
 };
 // 首次点击解锁音频（移动浏览器要求用户手势）
 document.addEventListener('click',function(){

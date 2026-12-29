@@ -4,6 +4,15 @@ import { createGame, applyAction, viewFor, pumpStep, tick, currentActor } from '
 
 const AI_NAMES = ['AI·子龙','AI·孟德','AI·孔明','AI·伯符','AI·奉孝','AI·公瑾','AI·文远','AI·子义'];
 const AI_DELAY_MS = (typeof window!=='undefined' && window.__AI_DELAY_MS) || 650;
+// AI 节奏节流：房主页面把中央展示+语音播报积压写到 window.__SG_PACE_EXTRA_MS，
+// AI 步进间隔随积压放慢（播报关闭时页面写 0，恢复原速度）；真人 action 不走这里、不受影响。
+// 测试用 __AI_DELAY_MS 加速时（<400）不叠加节流，避免回归测试被拖慢；__SG_PACE_FORCE 可强制开启验证。
+function aiDelayMs() {
+  if (typeof window === 'undefined') return AI_DELAY_MS;
+  if (AI_DELAY_MS < 400 && !window.__SG_PACE_FORCE) return AI_DELAY_MS;
+  const extra = Number(window.__SG_PACE_EXTRA_MS) || 0;
+  return AI_DELAY_MS + Math.max(0, Math.min(2400, extra));
+}
 
 export class Room {
   constructor(code, size, hostName) {
@@ -178,7 +187,7 @@ export class Room {
       const actor = currentActor(st.game);
       if (actor == null) return;
       if (this.isControlled(actor) || !st.game.pending && st.game.stage !== 'play') {
-        at = Date.now() + AI_DELAY_MS; // AI 节奏 / 自动阶段推进
+        at = Date.now() + aiDelayMs(); // AI 节奏（随播报/展示积压放慢）/ 自动阶段推进
       } else if (st.game.pending && st.game.pending.deadline) {
         at = st.game.pending.deadline + 50; // 真人响应超时
       }
