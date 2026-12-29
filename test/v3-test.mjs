@@ -48,7 +48,7 @@ const code = await host.evaluate(()=>S.code);
 await guest.fill('#name','朋友'); await guest.fill('#joincode',code); await guest.click('#join');
 await guest.waitForFunction(()=>window.S&&S.code,null,{timeout:30000});
 assert(true,'双人进房 '+code);
-assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.3','版本 2026-12-29.3');
+assert(await host.evaluate(()=>window.SG_VERSION)==='2026-12-29.4','版本 2026-12-29.4');
 
 // 语音：房主先开麦（fake mic），客人后加入只听；断言双方 ontrack 音频绑定+音量0.8
 await host.evaluate(()=>{ document.querySelector('#voicebar').classList.remove('hidden'); });

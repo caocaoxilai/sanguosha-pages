@@ -4,6 +4,7 @@
   var pcs = {};
   function DC(pc) { this.pc = pc; this.readyState = 'connecting'; this.onopen = null; this.onmessage = null; this.onclose = null; }
   DC.prototype.send = function (text) {
+    if (window.__SG_NO_DC) return; // 模拟直连不通：消息发不出去
     fetch('/relay/' + this.pc.remoteId, { method: 'POST', body: text }).catch(function () {});
   };
   DC.prototype.close = function () { this.readyState = 'closed'; if (this.onclose) this.onclose(); };
@@ -16,7 +17,7 @@
     var self = this;
     this._poll = setInterval(function () {
       fetch('/relay/' + self.id).then(function (r) { return r.json(); }).then(function (msgs) {
-        msgs.forEach(function (text) { if (self._dc && self._dc.onmessage) self._dc.onmessage({ data: text }); });
+        if (!window.__SG_NO_DC) msgs.forEach(function (text) { if (self._dc && self._dc.onmessage) self._dc.onmessage({ data: text }); });
       }).catch(function () {});
     }, 60);
   }
@@ -39,10 +40,10 @@
       this._dc = new DC(this);
       if (this.ondatachannel) this.ondatachannel({ channel: this._dc });
       var dc = this._dc;
-      setTimeout(function () { dc.readyState = 'open'; if (dc.onopen) dc.onopen(); }, 30);
+      if (!window.__SG_NO_DC) setTimeout(function () { dc.readyState = 'open'; if (dc.onopen) dc.onopen(); }, 30);
     } else { // 房主侧收到 answer
       var dc2 = this._dc;
-      if (dc2) setTimeout(function () { dc2.readyState = 'open'; if (dc2.onopen) dc2.onopen(); }, 30);
+      if (dc2 && !window.__SG_NO_DC) setTimeout(function () { dc2.readyState = 'open'; if (dc2.onopen) dc2.onopen(); }, 30);
     }
     return Promise.resolve();
   };

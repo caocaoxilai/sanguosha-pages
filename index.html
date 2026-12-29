@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>三国对决 · 联机版</title>
+<title>三国对决·联机版（阿来自制）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -280,7 +280,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
   <button id="rotateFs" class="gold">⛶ 全屏横屏</button>
 </div>
 <div class="wrap">
-<h1>三国对决</h1><div class="sub">5-8 人身份局 · 豪华版57将160牌 · AI 补位<br>房主开房后请保持页面打开，朋友输房间号加入</div>
+<h1>三国对决·联机版（阿来自制）</h1><div class="sub">5-8 人身份局 · 豪华版57将160牌 · AI 补位<br>房主开房后请保持页面打开，朋友输房间号加入</div>
 
 <div id="lobby">
   <div class="card">
@@ -333,6 +333,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 <div id="game" class="hidden">
   <div id="topbar">
     <div id="banner"></div>
+    <span id="relaybadge" class="topbtn hidden" style="background:#5b3a8a;color:#fff">中继模式</span>
     <button id="voicebtn" class="topbtn">🎙 语音</button>
     <button id="announcebtn" class="topbtn sec">🔊 播报：开</button>
     <button id="logbtn" class="topbtn">📜 日志</button>
@@ -377,9 +378,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.3';</script>
-<script src="js/mqtt.js?v=2026-12-29.3"></script>
-<script src="js/transport.js?v=2026-12-29.3"></script>
+<script>window.SG_VERSION='2026-12-29.4';</script>
+<script src="js/mqtt.js?v=2026-12-29.4"></script>
+<script src="js/transport.js?v=2026-12-29.4"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -918,7 +919,7 @@ function onTransportMessage(text){
   else if(m.type==='voice-peer-left'){voiceClosePeer(m.seat)}
 }
 SgTransport.onMessage=onTransportMessage;
-SgTransport.onStatus=function(s){toast(s); if(joining)$('join').textContent=s};
+SgTransport.onStatus=function(s){toast(s); if(joining)$('join').textContent=s; if(s.indexOf('中继模式')>=0)$('relaybadge').classList.remove('hidden')};
 SgTransport.onOpen=function(){ joining=false; if(V.joined) send({type:'voice-join'}); };
 SgTransport.onToken=function(t){ if(SgTransport.code) saveSession(SgTransport.code,t); };
 SgTransport.onClose=function(msg){
