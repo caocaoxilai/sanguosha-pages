@@ -311,9 +311,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
   <div class="row">
     <button id="micbtn" class="gold">🎤 开麦加入语音</button>
     <button id="listenbtn" class="sec">🎧 只听不说</button>
-    <button id="muteallbtn" class="sec">🔇 全部静音</button>
+    <button id="muteallbtn" class="sec">🔇 静音所有人（只我听不见）</button>
   </div>
-  <div id="voicestatus">默认不开麦。点「开麦加入语音」浏览器会请求麦克风权限；「全部静音」= 听不到任何人的声音。</div>
+  <div id="voicestatus">默认不开麦。点「开麦加入语音」浏览器会请求麦克风权限；「静音所有人」只是你自己听不见别人，不会关任何人的麦。</div>
   <div id="voiceaudios" class="hidden"></div>
 </div>
 
@@ -378,9 +378,9 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-29.5';</script>
-<script src="js/mqtt.js?v=2026-12-29.5"></script>
-<script src="js/transport.js?v=2026-12-29.5"></script>
+<script>window.SG_VERSION='2026-12-29.6';</script>
+<script src="js/mqtt.js?v=2026-12-29.6"></script>
+<script src="js/transport.js?v=2026-12-29.6"></script>
 <script>
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
 // 中央出牌区状态：items=已展示事件（最后一张为当前大卡），queue=待展示队列。
@@ -1612,8 +1612,13 @@ document.addEventListener('click',function(e){
 // 默认不加入语音、不开麦，必须点按钮授权麦克风。AI 座位不参与。
 var V={joined:false,micOn:false,stream:null,peers:{},pendingIce:{},muteAll:false,volume:0.8,unlockArmed:false,
        ctx:null,localAnalyser:null,lastJoinSent:0,speaking:{},levelTimer:null};
-var ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
-                 {urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.qq.com:3478'}];
+// 国内 STUN 优先 + 免费公共 TURN 中继兜底：语音没有 MQTT 中继可用，
+// 移动网络严格 NAT 下只靠 STUN 直连经常建不起来（房主/客人互听不到的主因）。
+var ICE_SERVERS=[{urls:'stun:stun.qq.com:3478'},{urls:'stun:stun.miwifi.com:3478'},
+                 {urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},
+                 {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+                 {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+                 {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}];
 
 
 // 远端语音统一播放：音量 0.8（整体降 20%）、同步全部静音；
@@ -1674,7 +1679,7 @@ function voiceStatus(t){$('voicestatus').textContent=t}
 function voiceUI(){
   $('micbtn').textContent=!V.joined?'🎤 开麦加入语音':(V.micOn?'🔇 闭麦':'🎤 开麦');
   $('listenbtn').textContent=V.joined?'退出语音':'🎧 只听不说';
-  $('muteallbtn').textContent=V.muteAll?'🔊 取消全部静音':'🔇 全部静音';
+  $('muteallbtn').textContent=V.muteAll?'🔊 恢复听所有人':'🔇 静音所有人（只我听不见）';
   voiceRefreshBadges();
 }
 function voiceEnsureCtx(){
@@ -1715,7 +1720,7 @@ async function voiceGetMic(){
 async function voiceJoin(withMic){
   voiceEnsureCtx();
   if(withMic&&!(await voiceGetMic()))return;
-  V.joined=true;V.micOn=!!(withMic&&V.stream);
+  V.joined=true;V.micOn=!!(withMic&&V.stream);V.muteAll=false; // 每次加入语音都恢复听所有人，防静音状态残留
   if(V.stream)V.stream.getAudioTracks().forEach(function(t){t.enabled=V.micOn});
   V.lastJoinSent=Date.now();
   send({type:'voice-join'});
@@ -1740,7 +1745,9 @@ $('micbtn').onclick=async function(){
   }
   if(!V.stream){ // 只听状态下开麦：拿到麦克风后与所有人重建连接带上音轨
     if(!(await voiceGetMic()))return;
-    V.micOn=true;voiceRebuildAll();
+    V.micOn=true;
+    V.stream.getAudioTracks().forEach(function(t){t.enabled=true});
+    voiceRebuildAll();
   }else{
     V.micOn=true;
     V.stream.getAudioTracks().forEach(function(t){t.enabled=true});
@@ -1754,7 +1761,7 @@ $('listenbtn').onclick=function(){
 $('muteallbtn').onclick=function(){
   V.muteAll=!V.muteAll;
   Object.keys(V.peers).forEach(function(k){voicePlayAudio(V.peers[k].audio)});
-  voiceStatus(V.muteAll?'已全部静音：听不到任何人的声音（你说话别人还能听见）。':'已取消全部静音。');
+  voiceStatus(V.muteAll?'已静音所有人：只有你听不见别人，别人的麦和互听不受影响，你说话别人也能听见。':'已恢复听所有人。');
   voiceUI();
 };
 function voiceReconcile(){
@@ -1770,12 +1777,35 @@ function voiceReconcile(){
     }else if(V.peers[s.seat])voiceClosePeer(s.seat);
   });
 }
+function voiceIsLocalStream(stream,track){
+  if(!V.stream)return false;
+  if(stream&&stream.id===V.stream.id)return true;
+  var ids=V.stream.getTracks().map(function(t){return t.id});
+  if(track&&ids.indexOf(track.id)>=0)return true;
+  if(stream&&stream.getTracks().some(function(t){return ids.indexOf(t.id)>=0}))return true;
+  return false;
+}
+function voiceRetryPeer(seat,peer){
+  // ICE 失败双方都重试：座位号小的一方 ICE restart 重新 offer，
+  // 大的一方发 renego 请对方重建（以前大的一方只弹提示干等，永远连不上）。
+  if(!S||V.peers[seat]!==peer||peer.retries>=3){
+    voiceStatus('和某位玩家的语音没连上（可能是网络限制），游戏本身不受影响。可退出语音再重新加入试试。');
+    return;
+  }
+  peer.retries++;
+  if(S.you<seat){
+    try{peer.pc.restartIce()}catch(e){}
+    voiceMakeOffer(seat,false);
+  }else{
+    send({type:'rtc',to:seat,data:{kind:'renego'}});
+  }
+}
 function voiceNewPeer(seat){
-  var pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
-  var peer={pc:pc,iceQueue:(V.pendingIce[seat]||[]),failed:false,retries:0,audio:null,analyser:null};
+  var pc=new RTCPeerConnection({iceServers:ICE_SERVERS,iceCandidatePoolSize:4,bundlePolicy:'max-bundle'});
+  var peer={pc:pc,iceQueue:(V.pendingIce[seat]||[]),failed:false,retries:0,audio:null,analyser:null,level:0};
   delete V.pendingIce[seat];
   V.peers[seat]=peer;
-  if(V.stream)V.stream.getTracks().forEach(function(t){pc.addTrack(t,V.stream)});
+  if(V.stream)V.stream.getAudioTracks().forEach(function(t){pc.addTrack(t,V.stream)});
   else pc.addTransceiver('audio',{direction:'recvonly'});
   pc.onicecandidate=function(e){
     if(e.candidate)send({type:'rtc',to:seat,data:{kind:'ice',
@@ -1783,42 +1813,41 @@ function voiceNewPeer(seat){
   };
   pc.ontrack=function(e){
     var stream=e.streams&&e.streams[0];if(!stream)return;
+    if(voiceIsLocalStream(stream,e.track))return; // 本地麦克风流绝不回放，防自己听见自己（耳返）
     var a=peer.audio;
     if(!a){a=document.createElement('audio');a.autoplay=true;a.setAttribute('playsinline','');
       $('voiceaudios').appendChild(a);peer.audio=a}
-    a.srcObject=stream;
+    if(a.srcObject!==stream)a.srcObject=stream;
     voicePlayAudio(a); // 音量0.8+静音同步+被拒时下一次手势重试
-    peer.analyser=voiceAnalyser(stream);
+    // 不再把远端流挂 WebAudio 分析器：部分安卓 Chrome 上这样会让 audio 元素静音。
+    // 说话指示改用 getStats 的 audioLevel（见 voiceStartLevels）。
   };
   pc.oniceconnectionstatechange=function(){
     var st=pc.iceConnectionState;
     if(st==='connected'||st==='completed'){peer.failed=false;peer.retries=0;voiceRefreshBadges()}
     else if(st==='failed'){
       peer.failed=true;voiceRefreshBadges();
-      if(S&&S.you<seat&&peer.retries<2){ // 发起方 ICE restart 重试
-        peer.retries++;
-        try{pc.restartIce()}catch(e){}
-        voiceMakeOffer(seat);
-      }else voiceStatus('和某位玩家的语音没连上（可能是网络 NAT 限制），游戏本身不受影响。');
+      voiceRetryPeer(seat,peer);
     }else if(st==='disconnected'){
       setTimeout(function(){
         if(V.peers[seat]===peer&&pc.iceConnectionState==='disconnected'){
           peer.failed=true;voiceRefreshBadges();
+          voiceRetryPeer(seat,peer);
         }
       },5000);
     }
   };
   return peer;
 }
-async function voiceMakeOffer(seat){
+async function voiceMakeOffer(seat,fresh){
   var peer=V.peers[seat];if(!peer)return;
   try{
     var offer=await peer.pc.createOffer();
     await peer.pc.setLocalDescription(offer);
-    send({type:'rtc',to:seat,data:{kind:'offer',sdp:peer.pc.localDescription}});
+    send({type:'rtc',to:seat,data:{kind:'offer',sdp:peer.pc.localDescription,fresh:!!fresh}});
   }catch(e){}
 }
-function voiceOffer(seat){voiceNewPeer(seat);voiceMakeOffer(seat)}
+function voiceOffer(seat){voiceNewPeer(seat);voiceMakeOffer(seat,true)}
 function voiceRebuildAll(){
   Object.keys(V.peers).map(Number).forEach(function(seat){
     if(S&&S.you<seat){voiceClosePeer(seat);voiceOffer(seat)}
@@ -1834,11 +1863,20 @@ async function voiceOnSignal(from,data){
   if(!V.joined||!data)return;
   try{
     if(data.kind==='renego'){
+      var now=Date.now();
+      if(V._renegoAt&&V._renegoAt[from]&&now-V._renegoAt[from]<8000)return; // 防重建风暴
+      (V._renegoAt=V._renegoAt||{})[from]=now;
       voiceClosePeer(from);
       if(S&&S.you<from)voiceOffer(from);
     }else if(data.kind==='offer'){
-      voiceClosePeer(from); // 对方重建连接（如只听转开麦）时用新 pc 应答
-      var peer=voiceNewPeer(from);
+      var existing=V.peers[from];
+      var peer;
+      if(existing&&!data.fresh&&existing.pc.signalingState==='stable'){
+        peer=existing; // ICE restart 的 offer：复用现有 pc 和 audio 元素，不拆连接
+      }else{
+        voiceClosePeer(from); // 对方重建连接（如只听转开麦）时用新 pc 应答
+        peer=voiceNewPeer(from);
+      }
       await peer.pc.setRemoteDescription(data.sdp);
       await voiceFlushIce(peer);
       var ans=await peer.pc.createAnswer();
@@ -1846,7 +1884,9 @@ async function voiceOnSignal(from,data){
       send({type:'rtc',to:from,data:{kind:'answer',sdp:peer.pc.localDescription}});
     }else if(data.kind==='answer'){
       var p2=V.peers[from];
-      if(p2){await p2.pc.setRemoteDescription(data.sdp);await voiceFlushIce(p2)}
+      if(p2&&p2.pc.signalingState==='have-local-offer'){
+        await p2.pc.setRemoteDescription(data.sdp);await voiceFlushIce(p2);
+      }
     }else if(data.kind==='ice'){
       var p3=V.peers[from];
       if(p3&&p3.pc.remoteDescription){try{await p3.pc.addIceCandidate(data.candidate)}catch(e){}}
@@ -1882,8 +1922,20 @@ function voiceStartLevels(){
     var mine=V.micOn&&voiceLevel(V.localAnalyser)>0.02;
     if(!!V.speaking[S.you]!==!!mine){V.speaking[S.you]=mine;changed=true}
     Object.keys(V.peers).forEach(function(k){
-      var on=voiceLevel(V.peers[k].analyser)>0.02;
+      var peer=V.peers[k];
+      var on=(peer.level||0)>0.02;
       if(!!V.speaking[k]!==!!on){V.speaking[k]=on;changed=true}
+      // 远端电平走 getStats，不把远端流挂 WebAudio（部分安卓会因此静音）
+      if(peer.pc&&peer.pc.getStats&&!peer._statsBusy){
+        peer._statsBusy=true;
+        peer.pc.getStats().then(function(stats){
+          peer._statsBusy=false;peer.level=0;
+          stats.forEach(function(r){
+            if(r.type==='inbound-rtp'&&r.kind==='audio'&&typeof r.audioLevel==='number')
+              peer.level=Math.max(peer.level,r.audioLevel);
+          });
+        }).catch(function(){peer._statsBusy=false});
+      }
     });
     if(changed)voiceRefreshBadges();
   },250);

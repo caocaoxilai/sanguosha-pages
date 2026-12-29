@@ -12,7 +12,7 @@
     this.id = 'pc' + Math.random().toString(16).slice(2, 10);
     this.remoteId = null; this._dc = null; this.connectionState = 'new';
     this.onicecandidate = null; this.ondatachannel = null; this.onconnectionstatechange = null;
-    this.ontrack = null; this.oniceconnectionstatechange = null; this.iceConnectionState = 'new'; this.remoteDescription = null; this._tracks = [];
+    this.ontrack = null; this.oniceconnectionstatechange = null; this.iceConnectionState = 'new'; this.remoteDescription = null; this._tracks = []; this.signalingState = 'stable';
     pcs[this.id] = this;
     var self = this;
     this._poll = setInterval(function () {
@@ -27,9 +27,9 @@
   FakePC.prototype.createDataChannel = function () { this._dc = new DC(this); return this._dc; };
   FakePC.prototype.createOffer = function () { return Promise.resolve({ type: 'offer', sdp: this.id }); };
   FakePC.prototype.createAnswer = function () { return Promise.resolve({ type: 'answer', sdp: this.id }); };
-  FakePC.prototype.setLocalDescription = function (d) { this.localDescription = d; return Promise.resolve(); };
+  FakePC.prototype.setLocalDescription = function (d) { this.localDescription = d; this.signalingState = d.type === 'offer' ? 'have-local-offer' : 'stable'; return Promise.resolve(); };
   FakePC.prototype.setRemoteDescription = function (d) {
-    this.remoteId = d.sdp; this.connectionState = 'connected'; this.remoteDescription = d;
+    this.remoteId = d.sdp; this.connectionState = 'connected'; this.remoteDescription = d; this.signalingState = d.type === 'offer' ? 'have-remote-offer' : 'stable';
     this.iceConnectionState = 'connected';
     if (this.oniceconnectionstatechange) this.oniceconnectionstatechange();
     var self2 = this;

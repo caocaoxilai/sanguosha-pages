@@ -8,7 +8,7 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2026-12-29.5';
+  var VERSION = '2026-12-29.6';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
@@ -18,7 +18,11 @@
     { urls: 'stun:stun.qq.com:3478' },
     { urls: 'stun:stun.miwifi.com:3478' },
     { urls: 'stun:stun.cloudflare.com:3478' },
-    { urls: 'stun:stun.l.google.com:19302' }
+    { urls: 'stun:stun.l.google.com:19302' },
+    // 免费公共 TURN 中继：移动网络严格 NAT 下直连建不起来时兜底（语音尤其需要）
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
   ];
   var TICK_MS = 1500;           // 信令重发周期
   var JOIN_DEADLINE_MS = 40000; // 首次加入总超时
