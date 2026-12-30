@@ -1,7 +1,7 @@
 // 豪华版三国杀引擎：标准25+风火林山32将（57将）+ 标准108+军争52=160张牌
 // 服务端权威、状态全 JSON 可序列化（Durable Object 休眠后可恢复）。
 // 粉丝复刻：技能/牌面说明为自述转述，不用官方原文/原画/Logo。不含神将。
-import { GENERALS, CARD_NAME, CARD_DESC, WEAPON_RANGE, ARMORS, PLUS_HORSES, MINUS_HORSES, TRICKS, DELAYED, DECK_LIST } from './data.js';
+import { GENERALS, CARD_NAME, CARD_DESC, WEAPON_RANGE, ARMORS, PLUS_HORSES, MINUS_HORSES, TRICKS, DELAYED, DECK_LIST, generalPower } from './data.js';
 export { GENERALS, CARD_NAME, CARD_DESC, WEAPON_RANGE, TRICKS };
 export const ROLE_DIST = { 5:[1,1,2,1], 6:[1,1,3,1], 7:[1,2,3,1], 8:[1,2,4,1] };
 export const ROLE_NAME = { lord:'主公', loyal:'忠臣', rebel:'反贼', spy:'内奸' };
@@ -70,7 +70,7 @@ function lordSkillActive(st,seat,skillId){ // 主公技：本人是主公且有�
 }
 
 // ---------- 建局 / 选将 ----------
-export function createGame(players,rng=Math.random){
+export function createGame(players,rng=Math.random,opts={}){
   const n=players.length;
   const [nl,nlo,nr,ns]=ROLE_DIST[n];
   const roles=shuffle([...Array(nl).fill('lord'),...Array(nlo).fill('loyal'),
@@ -80,12 +80,12 @@ export function createGame(players,rng=Math.random){
     seat:i,name:p.name,isAI:!!p.isAI,role:roles[i],general:null,kingdom:null,
     hp:4,maxHp:4,hand:[],equip:{weapon:null,armor:null,plus:null,minus:null},
     judge:[],alive:true,revealed:roles[i]==='lord',chained:false,flipped:false,
-    huashen:[],huashenSkill:null,buqu:[],tian:[],gainedSkills:[],used:{},flags:{},
+    huashen:[],huashenSkill:null,buqu:[],tian:[],gainedSkills:[],used:{},flags:{},stats:{dmg:0,kills:0,heal:0},
   }));
   const st={size:n,players:ps,deck,discard:[],log:[],events:[],eventSeq:0,
     phase:'select',turnSeat:roles.indexOf('lord'),stage:'select',pending:null,stack:[],
     winner:null,round:1,turnCount:0,shaCount:0,jiuBoost:0,jiuUsed:false,
-    extraTurns:[],select:null,rngSeed:null};
+    extraTurns:[],select:null,rngSeed:null,aiLevel:['easy','normal','hard'].includes(opts.aiLevel)?opts.aiLevel:'normal'};
   // 选将：主公先选（候选含随机5将），其余在主公选定后各5选1（不重复）
   const pool=shuffle(GENERALS.map(g=>g.id),rng);
   st.select={pool,options:{},picked:{},lordDone:false,deadline:Date.now()+45000};
@@ -353,6 +353,7 @@ function stepDamage(st,fr){
   }
   if(fr.stage==='apply'){
     t.hp-=fr.amount;
+    if(!fr.loseHp&&fr.src!=null&&fr.src!==fr.tgt&&P(st,fr.src).stats)P(st,fr.src).stats.dmg+=fr.amount;
     fxEvent(st,fr.tgt,-fr.amount,fr.nature);
     log(st,`${t.name} 受到 ${fr.amount} 点${fr.nature==='fire'?'火焰':fr.nature==='thunder'?'雷电':''}伤害，体力 ${Math.max(t.hp,0)}/${t.maxHp}。`);
     if(!fr.loseHp&&fr.src!=null&&P(st,fr.src).alive&&hasSkill(st,fr.src,'kuanggu')&&distance(st,fr.src,fr.tgt)<=1){
@@ -486,7 +487,7 @@ function killPlayer(st,seat,killer){
     log(st,`${P(st,killer).name} 杀死蔡文姬，断肠失去所有技能。`);
   }
   if(killer!=null&&killer!==seat&&P(st,killer).alive){
-    const k=P(st,killer);
+    const k=P(st,killer); if(k.stats)k.stats.kills++;
     if(p.role==='rebel'){drawCards(st,killer,3);log(st,`${k.name} 击杀反贼，摸三张牌。`)}
     if(k.role==='lord'&&p.role==='loyal'){
       st.discard.push(...allCardsOf(k));k.hand=[];k.equip={weapon:null,armor:null,plus:null,minus:null};k.judge=[];
@@ -1481,7 +1482,7 @@ function applyPending(st,seat,act){
       let heal=1;
       const lord=lordSeat(st);
       if(fr.tgt===lord&&lordSkillActive(st,lord,'jiuyuan')&&p.kingdom==='wu'&&asTao)heal=2;
-      t.hp+=heal;
+      t.hp+=heal; if(p.stats)p.stats.heal+=heal;
       fxEvent(st,fr.tgt,heal);
       log(st,`${p.name} 用【${CARD_NAME[card.type]}】救 ${t.name}，体力 ${t.hp}/${t.maxHp}。`);
       emit(st,'card',seat,asTao?'tao':'jiu');
@@ -1590,7 +1591,7 @@ function playCard(st,seat,act){
     }
     case as==='tao':
       p.hp++;fxEvent(st,seat,1);st.discard.push(card);
-      log(st,`${p.name} 吃桃回复1点体力（${p.hp}/${p.maxHp}）。`);
+      if(p.stats)p.stats.heal++; log(st,`${p.name} 吃桃回复1点体力（${p.hp}/${p.maxHp}）。`);
       if(p.buqu.length){st.discard.push(...p.buqu.splice(0))}
       break;
     case as==='jiu':
@@ -1752,7 +1753,7 @@ function applySkill(st,seat,act){
       const qingnangCards=takeCards(st,seat,cards);
       st.discard.push(...qingnangCards);
       showCards(st,seat,qingnangCards,{action:'discard',label:'青囊弃牌',targets:[targets[0]]});
-      t.hp++;fxEvent(st,targets[0],1);log(st,`${p.name}（华佗）青囊令 ${t.name} 回复1点体力。`);emitSkill('青囊');
+      t.hp++;if(p.stats)p.stats.heal++;fxEvent(st,targets[0],1);log(st,`${p.name}（华佗）青囊令 ${t.name} 回复1点体力。`);emitSkill('青囊');
       break;
     }
     case 'zhijian':{
@@ -2389,12 +2390,13 @@ export function viewFor(st,seat){
     lordDone:st.select.lordDone,
     generals:Object.fromEntries((st.select.options[seat]||[]).map(id=>{
       const g=genById(id);
-      return [id,{name:g.name,kingdom:g.kingdom,hp:g.hp,skills:g.skills}];
+      return [id,{name:g.name,kingdom:g.kingdom,hp:g.hp,skills:g.skills,power:generalPower(g)}];
     })),
     deadlineInMs:Math.max(0,st.select.deadline-Date.now()),
   }:null;
   return {
-    size:st.size,phase:st.phase,winner:st.winner,round:st.round,
+    size:st.size,phase:st.phase,winner:st.winner,round:st.round,aiLevel:st.aiLevel||'normal',
+    mvp:over?(()=>{let best=null;for(const p of st.players){const sc=(p.stats?p.stats.dmg*2+p.stats.kills*5+p.stats.heal*2:0);if(!best||sc>best.score)best={seat:p.seat,name:p.name,generalName:p.general?genById(p.general).name:'',score:sc,stats:p.stats||{dmg:0,kills:0,heal:0}};}return best;})():null,
     turnSeat:st.turnSeat,stage:st.stage,deckCount:st.deck.length,you:seat,
     discardCount:st.discard.length,discardTop:st.discard.length?st.discard[st.discard.length-1]:null,
     select:sel,
@@ -2426,7 +2428,7 @@ export function viewFor(st,seat){
         skillDesc:g?g.skills.map(s=>s.name+'：'+s.desc).join(' '):'',
         role:(p.seat===seat||p.revealed||over)?p.role:null,
         roleName:(p.seat===seat||p.revealed||over)?ROLE_NAME[p.role]:null,
-        handCount:p.hand.length,hand:p.seat===seat?p.hand:null,
+        handCount:p.hand.length,hand:p.seat===seat?p.hand:null,stats:p.stats||{dmg:0,kills:0,heal:0},
         equip:p.equip,judge:p.judge,chained:p.chained,marks,
       };
     }),
@@ -2563,7 +2565,7 @@ function aiStance(st,seat,tSeat,b){
 function aiTargetScore(st,seat,t,b){
   const me=P(st,seat),stance=aiStance(st,seat,t.seat,b),bal=aiBalance(st);
   const cf=stance>=15?1:stance>=5?0.7:0.45; // 没把握时不因残血乱补刀中立者
-  const finishW=(me.role==='lord'||me.role==='loyal')?bal.finish:1; // 偶数局主忠集火补刀残血疑似反贼
+  const finishW=((me.role==='lord'||me.role==='loyal')?bal.finish:1)*(st.aiLevel==='hard'?1.5:st.aiLevel==='easy'?0.6:1); // 偶数局主忠集火补刀残血疑似反贼
   let v=stance+cf*finishW*((t.maxHp-t.hp)*3+(t.hp===1?18:t.hp===2?8:0)+Math.max(0,4-t.hand.length)*2)
     -t.hand.length*0.8+aiThreat(st,t)*0.7-distance(st,seat,t.seat)*1.5;
   // 分散/不确定性：身份未确认（stance 不高）时加确定性伪随机扰动，
@@ -2836,6 +2838,11 @@ function aiChoose(st,seat,pend){
 }
 export function aiAction(st,seat){
   const p=P(st,seat);
+  // 简单难度：偶尔失误（响应放弃/提前结束），不影响对局推进
+  if(st.aiLevel==='easy'&&st.phase==='playing'&&Math.random()<0.22){
+    if(st.pending&&st.pending.actor===seat&&['shan','shaResp','wuxie'].includes(st.pending.kind))return {type:'pass'};
+    if(!st.pending&&st.turnSeat===seat&&st.stage==='play')return {type:'endPlay'};
+  }
   if(st.phase==='select'){
     const opts=st.select.options[seat]||[];
     if(!opts.length)return null;

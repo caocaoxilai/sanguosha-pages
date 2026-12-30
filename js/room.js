@@ -114,6 +114,11 @@ export class Room {
       if (t) this.broadcastRaw({ type:'chat', from:spec.name, text:t, spectator:true });
       return;
     }
+    if (msg.type === 'emoji') {
+      const e = String(msg.emoji || '').slice(0, 8);
+      if (e) this.broadcastRaw({ type:'emoji', seat:-1, from:spec.name, emoji:e, spectator:true });
+      return;
+    }
     if (msg.type === 'action' || msg.type === 'start' || msg.type === 'restart' || msg.type === 'auto') {
       this.sendRaw(conn, { type:'error', error:'观战者不能操作对局' });
     }
@@ -144,6 +149,11 @@ export class Room {
     if (msg.type === 'chat') {
       const t = String(msg.text || '').slice(0, 40);
       if (t) this.broadcastRaw({ type:'chat', from:st.seats[seat].name, text:t, spectator:false });
+      return;
+    }
+    if (msg.type === 'emoji') {
+      const e = String(msg.emoji || '').slice(0, 8);
+      if (e) this.broadcastRaw({ type:'emoji', seat, from:st.seats[seat].name, emoji:e, spectator:false });
       return;
     }
     // ---- 语音（WebRTC mesh，音频 P2P 直连，服务器只转发信令）----
@@ -187,7 +197,8 @@ export class Room {
       while (st.seats.length < st.size) {
         st.seats.push({ name:AI_NAMES[ai++ % AI_NAMES.length], token:null, isAI:true, connected:true, auto:true, voice:false });
       }
-      st.game = createGame(st.seats.map(s => ({ name:s.name, isAI:s.isAI })));
+      const lvl = (typeof window!=='undefined' && window.__SG_AI_LEVEL) || 'normal';
+      st.game = createGame(st.seats.map(s => ({ name:s.name, isAI:s.isAI })), Math.random, { aiLevel:lvl });
       st.started = true;
       this.broadcast(); this.schedule();
       return;

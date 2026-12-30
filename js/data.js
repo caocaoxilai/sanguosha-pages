@@ -106,6 +106,21 @@ const SKILL_SHORT = {
 const S = (id, name, desc, lord) => ({ id, name, desc, short: SKILL_SHORT[id] || '', ...(lord ? { lord: true } : {}) });
 const G = (id, name, kingdom, hp, pack, skills) => ({ id, name, kingdom, hp, pack, skills });
 
+// 武将强度评级（选将参考，S最强）：按技能收益/生存/爆发综合估
+export const GENERAL_POWER = {
+  lvbu:'S',zhugeliang:'S',guojia:'S',simayi:'A',caocao:'A',zhaoyun:'A',guanyu:'A',
+  zhangfei:'A',huanggai:'A',sunshangxiang:'A',diaochan:'A',zhenji:'A',huatuo:'A',
+  liubei:'A',sunquan:'A',zhouyu:'A',zhangliao:'A',machao:'A',jiaxu:'S',zuoci:'S',
+  xunyu:'A',pangtong:'A',wolong:'A',lusu:'A',caopi:'A',jiangwei:'A',dengai:'A',
+  zhangjiao:'A',zhouyu2:'A',ganning:'B',lvmeng:'B',daqiao:'B',luxun:'B',xuchu:'B',
+  xiahoudun:'B',huangyueying:'B',weiyan:'B',huangzhong:'B',sunshangxiang2:'B',
+};
+export function generalPower(g){
+  if(!g) return 'C';
+  if(GENERAL_POWER[g.id]) return GENERAL_POWER[g.id];
+  const score=(g.hp||3)*2+(g.skills?g.skills.length:1)*2;
+  return score>=12?'A':score>=9?'B':'C';
+}
 export const GENERALS = [
   // ---------- 标准包 · 魏 ----------
   G('caocao', '曹操', 'wei', 4, 'std', [
