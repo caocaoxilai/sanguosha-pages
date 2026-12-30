@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.20) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.21) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -149,17 +149,17 @@ body.targeting #center,body.targeting #center *,body.targeting #chainlayer{point
 .pl.selfseat{width:348px;height:48px;left:50%;top:calc(100% - 26px);display:flex;align-items:center;gap:7px;padding:4px 9px;z-index:4}
 .pl.selfseat .seatmain{flex:0 0 122px}.pl.selfseat .chips{flex:1;min-width:0;margin-top:0;overflow-x:auto;scrollbar-width:none}
 .pl.selfseat .chips::-webkit-scrollbar{display:none}
-#center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(600px,60vw);text-align:center;z-index:5;pointer-events:none}
+#center{position:absolute;left:50%;top:59%;transform:translate(-50%,-50%);width:min(600px,60vw);text-align:center;z-index:5;pointer-events:none}
 /* 中央出牌区：当前结算大卡 + 最近出牌小卡序列 + 说明行 */
 #stage{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;pointer-events:auto;width:fit-content;margin:0 auto;max-width:100%}
-#stagecards{display:flex;align-items:flex-end;justify-content:center;gap:9px;min-height:92px}
-#stagerecent{display:flex;flex-wrap:wrap;align-content:center;gap:4px;width:84px;justify-content:flex-end}
+#stagecards{display:flex;align-items:flex-end;justify-content:center;gap:7px;min-height:78px}
+#stagerecent{display:flex;flex-wrap:wrap;align-content:center;gap:3px;width:70px;justify-content:flex-end}
 #stagemain{display:flex;gap:6px;align-items:flex-end}
-.pcard.stage{width:70px;height:92px;box-shadow:0 10px 22px rgba(0,0,0,.55),0 0 0 2px rgba(232,200,122,.75)}
+.pcard.stage{width:59px;height:78px;box-shadow:0 10px 22px rgba(0,0,0,.55),0 0 0 2px rgba(232,200,122,.75)}
 .pcard.stage .banner{font-size:15px;letter-spacing:2px}
 .pcard.stage .pcart{height:34px}
 .pcard.stage .corner{font-size:13px}
-.pcard.recent{width:40px;height:54px;opacity:.88;box-shadow:0 5px 12px rgba(0,0,0,.5)}
+.pcard.recent{width:33px;height:45px;opacity:.88;box-shadow:0 5px 12px rgba(0,0,0,.5)}
 .pcard.recent .banner{font-size:10px;letter-spacing:0;padding-left:10px}
 .pcard.recent .pcart{height:24px}
 .pcard.recent .pcdesc{display:none}
@@ -173,7 +173,7 @@ body.targeting #center,body.targeting #center *,body.targeting #chainlayer{point
  to{transform:translate(0,0) scale(1) rotate(0deg);opacity:1}}
 #stagemain.flyin{animation:stageFlyIn .48s cubic-bezier(.2,.9,.3,1.1);will-change:transform,opacity}
 .pl.tgtflash{box-shadow:0 0 0 3px #e8c87a,0 0 20px #e8c87acc!important}
-#stagecapwrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:178px;text-align:left}
+#stagecapwrap{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:158px;text-align:left}
 #stagecap{display:inline-block;max-width:100%;background:rgba(20,16,13,.9);border:1px solid #c9973f;color:#f6ead2;
  border-radius:12px;padding:4px 11px;font-size:13px;font-weight:700;line-height:1.35}
 #stagesettle{font-size:11.5px;color:#e8dcc0;text-shadow:0 1px 3px #000;line-height:1.4}
@@ -264,11 +264,11 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  #selectwrap:not(.hidden){top:34px}
  .genart{height:56px}.gencard{flex-basis:156px}.genbanner{font-size:16px;letter-spacing:2px}
  #logwrap{top:34px}
- #stagecards{min-height:86px;gap:7px}
- .pcard.stage{width:66px;height:86px}.pcard.stage .pcart{height:30px}.pcard.stage .banner{font-size:14px}
- .pcard.recent{width:37px;height:50px}
- #stagerecent{width:78px}
- #stagecapwrap{width:168px}
+ #stagecards{min-height:72px;gap:6px}
+ .pcard.stage{width:55px;height:72px}.pcard.stage .pcart{height:30px}.pcard.stage .banner{font-size:14px}
+ .pcard.recent{width:31px;height:42px}
+ #stagerecent{width:66px}
+ #stagecapwrap{width:148px}
  #stagecap{font-size:12px;padding:1px 10px}
  #stagesettle{font-size:11px}
  #stageempty{padding:22px 0}
@@ -285,7 +285,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-30.20) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2026-12-30.21) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -935,10 +935,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-30.20';</script>
-<script src="js/mqtt.js?v=2026-12-30.20"></script>
-<script src="js/transport.js?v=2026-12-30.20"></script>
-<script src="js/lines.js?v=2026-12-30.20"></script>
+<script>window.SG_VERSION='2026-12-30.21';</script>
+<script src="js/mqtt.js?v=2026-12-30.21"></script>
+<script src="js/transport.js?v=2026-12-30.21"></script>
+<script src="js/lines.js?v=2026-12-30.21"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -2253,12 +2253,12 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'),function
       toast('特效已'+(SGFX.on?'开启':'关闭'));
     }else if(b.getAttribute('data-toggle')==='linevoice'){
       SGLINES.voice=!SGLINES.voice;localStorage.setItem('sg_line_voice',SGLINES.voice?'1':'0');
-      if(!SGLINES.voice){SGLINES.queue=[];if(SGLINES.speaking&&window.speechSynthesis)speechSynthesis.cancel();SGLINES.speaking=false}
+      if(!SGLINES.voice){SGLINES.queue=[];if(SGLINES.audio)try{SGLINES.audio.pause()}catch(e){}SGLINES.speaking=false}
       toast('台词朗读已'+(SGLINES.voice?'开启':'关闭'));
     }else{
       SGLINES.on=!SGLINES.on;localStorage.setItem('sg_lines',SGLINES.on?'1':'0');
       if(!SGLINES.on){var bl=$('bubblelayer');if(bl)bl.innerHTML='';
-        SGLINES.queue=[];if(SGLINES.speaking&&window.speechSynthesis)speechSynthesis.cancel();SGLINES.speaking=false}
+        SGLINES.queue=[];if(SGLINES.audio)try{SGLINES.audio.pause()}catch(e){}SGLINES.speaking=false}
       toast('台词气泡已'+(SGLINES.on?'开启':'关闭'));
     }
     syncToggleBtns();
@@ -2574,10 +2574,14 @@ function lineTextFor(g,seat,kind,skillName){
   var p=g.players[seat];if(!p||!p.general)return null;
   var entry=window.SG_LINES[p.general];
   if(!entry)return null;
-  if(kind==='death')return entry.death||null;
-  if(kind==='skill'&&entry.skills){var v=entry.skills[skillName];
-    if(Array.isArray(v))return v[Math.floor(Math.random()*v.length)]||null; // 原版两句随机
-    return v||null}
+  if(kind==='death')return entry.death?{text:entry.death,file:p.general+'_death.mp3'}:null;
+  if(kind==='skill'&&entry.skills){
+    var keys=Object.keys(entry.skills),si=keys.indexOf(skillName);
+    if(si<0)return null;
+    var v=entry.skills[skillName];
+    if(Array.isArray(v)){var li=Math.floor(Math.random()*v.length);
+      return v[li]?{text:v[li],file:p.general+'_s'+si+'_'+li+'.mp3'}:null} // 原版两句随机
+    return v?{text:v,file:p.general+'_s'+si+'_0.mp3'}:null}
   return null;
 }
 function lineBubble(seat,text,isDeath){
@@ -2598,9 +2602,9 @@ function lineBubble(seat,text,isDeath){
   layer.appendChild(b);
   setTimeout(function(){if(b.parentNode)b.parentNode.removeChild(b)},3000);
 }
-function lineSpeak(text,isDeath){
-  if(!SGLINES.on||!SGLINES.voice||!text)return; // 默认只气泡不朗读
-  SGLINES.queue.push({text:text,death:!!isDeath});
+function lineSpeak(text,isDeath,file){
+  if(!SGLINES.on||!SGLINES.voice||!text||!file)return; // 默认只气泡不朗读，预录音频懒加载
+  SGLINES.queue.push({text:text,death:!!isDeath,file:file});
   while(SGLINES.queue.length>3){
     var idx=-1;
     for(var i=0;i<SGLINES.queue.length;i++)if(!SGLINES.queue[i].death){idx=i;break}
@@ -2610,27 +2614,26 @@ function lineSpeak(text,isDeath){
 }
 function lineSpeakNext(){
   if(SGLINES.speaking||!SGLINES.queue.length)return;
-  if(!SGLINES.voice||!window.speechSynthesis){SGLINES.queue=[];return}
+  if(!SGLINES.voice){SGLINES.queue=[];return}
   var item=SGLINES.queue.shift();
   SGLINES.speaking=true;
   var done=function(){
     if(!SGLINES.speaking)return;
-    SGLINES.speaking=false;clearTimeout(SGLINES._t);lineSpeakNext();
+    SGLINES.speaking=false;clearTimeout(SGLINES._t);SGLINES.audio=null;lineSpeakNext();
   };
   try{
-    var u=new SpeechSynthesisUtterance(item.text);
-    u.lang='zh-CN';u.rate=1.05;u.volume=0.95;
-    var v=zhVoice();if(v)u.voice=v;
-    u.onend=u.onerror=done;
-    SGLINES._t=setTimeout(done,4500); // iOS onend 偶发不回调，保底推进队列
-    speechSynthesis.speak(u);
+    var a=new Audio('lines/'+item.file); // 预录分组声线，按需加载，失败只留气泡
+    a.volume=0.95;SGLINES.audio=a;
+    a.onended=a.onerror=done;
+    SGLINES._t=setTimeout(done,6000);
+    var pr=a.play();if(pr&&pr.catch)pr.catch(done);
   }catch(e){done()}
 }
 function lineEvent(g,seat,kind,skillName){
-  var text=lineTextFor(g,seat,kind,skillName);
-  if(!text)return;
-  lineBubble(seat,text,kind==='death');
-  if(!/^（.*）$/.test(text))lineSpeak(text,kind==='death'); // 琴声/马蹄声只显示不朗读
+  var r=lineTextFor(g,seat,kind,skillName);
+  if(!r)return;
+  lineBubble(seat,r.text,kind==='death');
+  if(!/^（.*）$/.test(r.text))lineSpeak(r.text,kind==='death',r.file); // 琴声/马蹄声只显示不朗读
 }
 
 // ---------- 事件驱动：攻击/受击特效 + 台词（seq 去重，首次进局不补播历史） ----------
