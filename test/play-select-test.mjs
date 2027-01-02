@@ -27,7 +27,7 @@ const page = await ctx.newPage();
 page.on('pageerror', e=>console.log('[pageerror]',e.message));
 await page.goto(base);
 const assert=(c,m)=>{ if(!c) throw new Error('ASSERT: '+m); console.log('ok -',m); };
-assert(await page.evaluate(()=>window.SG_VERSION)==='2027-01-02.26','版本 2027-01-02.26');
+assert(await page.evaluate(()=>window.SG_VERSION)==='2027-01-02.27','版本 2027-01-02.27');
 
 // 注入确定性对局状态：自己回合，手牌 杀/铁索连环/桃
 await page.evaluate(() => {

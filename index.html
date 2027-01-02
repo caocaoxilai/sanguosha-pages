@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.26) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.27) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -286,7 +286,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2027-01-02.26) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2027-01-02.27) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -1061,10 +1061,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2027-01-02.26';</script>
-<script src="js/mqtt.js?v=2027-01-02.26"></script>
-<script src="js/transport.js?v=2027-01-02.26"></script>
-<script src="js/lines.js?v=2027-01-02.26"></script>
+<script>window.SG_VERSION='2027-01-02.27';</script>
+<script src="js/mqtt.js?v=2027-01-02.27"></script>
+<script src="js/transport.js?v=2027-01-02.27"></script>
+<script src="js/lines.js?v=2027-01-02.27"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -3052,7 +3052,7 @@ document.addEventListener('dragstart',function(e){e.preventDefault()},true);
 // 信令走房间 WebSocket 由服务器点对点转发；约定座位号小的一方发起 offer，避免 glare。
 // 默认不加入语音、不开麦，必须点按钮授权麦克风。AI 座位不参与。
 var V={joined:false,micOn:false,stream:null,peers:{},pendingIce:{},muteAll:false,volume:0.8,unlockArmed:false,
-       ctx:null,localAnalyser:null,lastJoinSent:0,speaking:{},levelTimer:null};
+       ctx:null,localAnalyser:null,lastJoinSent:0,speaking:{},levelTimer:null,relayOn:false,relaySeq:0,relayTx:0,relayRx:0,relayLastRx:0,relaySeen:{},relayPlay:{},relayNode:null,relaySrc:null,relayHang:0};
 // 国内 STUN 优先 + 免费公共 TURN 中继兜底：语音没有 MQTT 中继可用，
 // 移动网络严格 NAT 下只靠 STUN 直连经常建不起来（房主/客人互听不到的主因）。
 // 与 transport.js 共用同一份 ICE 配置（含 staticauth 时限 TURN 凭据，现算现用）
@@ -3106,6 +3106,7 @@ function voiceBadge(seat){
   }
   if(!s.voice)return '<span class="badge">🔇</span>';
   var p=V.peers[seat];
+  if(V.relayOn&&(!p||(p.pc.iceConnectionState!=='connected'&&p.pc.iceConnectionState!=='completed')))return '<span class="badge von">🎤中继</span>';
   if(p&&p.reconnecting)return '<span class="badge vfail">⟳语音重连</span>';
   if(p&&p.failed)return '<span class="badge vfail">⚠语音</span>';
   if(V.speaking[seat])return '<span class="badge von">🎤说话</span>';
@@ -3176,11 +3177,11 @@ async function voiceJoin(withMic){
   V.lastJoinSent=Date.now();
   send({type:'voice-join'});
   voiceStatus(withMic?'已加入语音并开麦，其他人点开麦后就能互相听见。':'已加入语音（只听），点「开麦」可以说话。');
-  voiceUI();voiceReconcile();voiceStartLevels();
+  voiceUI();voiceReconcile();voiceStartLevels();if(V.relayOn)voiceRelayStartTx();
 }
 function voiceLeave(){
   if(V.joined)send({type:'voice-leave'});
-  V.joined=false;V.micOn=false;
+  V.joined=false;V.micOn=false;voiceRelayStop();
   voiceCloseAllPeers();
   if(V.stream){V.stream.getTracks().forEach(function(t){t.stop()});V.stream=null;V.localAnalyser=null}
   voiceStatus('已退出语音。点「开麦加入语音」重新加入。');
@@ -3244,11 +3245,12 @@ function voiceRetryPeer(seat,peer,why){
   if(peer.retryTimer)return; // 已排队一次重连，不叠加
   if(peer.retries>=VOICE_RETRY_DELAYS.length){
     peer.failed=true;peer.reconnecting=false;voiceRefreshBadges();
-    voiceStatus('和座位'+seat+'玩家的语音多次重连没成功（可能是网络限制/NAT 太严），游戏本身不受影响。可退出语音再重新加入，或换 WiFi/流量试试。');
+    voiceRelayMaybe(true);
+    voiceStatus('直连语音没连上，已切到中继语音（经信令服务器转发，稍有延迟），继续说话即可。');
     return;
   }
   var delay=VOICE_RETRY_DELAYS[peer.retries];
-  peer.retries++;peer.reconnecting=true;voiceRefreshBadges();
+  peer.retries++;peer.reconnecting=true;voiceRefreshBadges();voiceRelayMaybe();
   voiceStatus('语音连接不稳（'+(why||'网络抖动')+'），正在自动重连座位'+seat+'…第'+peer.retries+'次');
   peer.retryTimer=setTimeout(function(){
     peer.retryTimer=null;
@@ -3257,11 +3259,12 @@ function voiceRetryPeer(seat,peer,why){
       peer.reconnecting=false;peer.failed=false;peer.retries=0;voiceRefreshBadges();return;
     }
     if(S.you<seat){
-      try{peer.pc.setConfiguration({iceServers:voiceFreshIce()})}catch(e){}
+      try{peer.pc.setConfiguration({iceServers:voiceFreshIce(),
+        iceTransportPolicy:peer.retries>=3?'relay':'all'})}catch(e){}
       try{peer.pc.restartIce()}catch(e){}
       voiceMakeOffer(seat,false);
     }else{
-      send({type:'rtc',to:seat,data:{kind:'renego'}});
+      send({type:'rtc',to:seat,data:{kind:'renego',id:Date.now()+'-'+peer.retries}});
     }
     // 这次重连若仍没恢复，下一次状态变化/看门狗会再排队（retries 递增退避）
     peer.watchTimer=setTimeout(function(){
@@ -3277,19 +3280,27 @@ function voicePeerRecovered(seat,peer){
   if(peer.discTimer){clearTimeout(peer.discTimer);peer.discTimer=null}
   if(peer.retryTimer){clearTimeout(peer.retryTimer);peer.retryTimer=null}
   if(peer.watchTimer){clearTimeout(peer.watchTimer);peer.watchTimer=null}
+  if(peer.connectTimer){clearTimeout(peer.connectTimer);peer.connectTimer=null}
   voiceRefreshBadges();
 }
 function voiceNewPeer(seat){
   var pc=new RTCPeerConnection({iceServers:voiceFreshIce(),iceCandidatePoolSize:4,bundlePolicy:'max-bundle'});
-  var peer={pc:pc,iceQueue:(V.pendingIce[seat]||[]),failed:false,reconnecting:false,retries:0,audio:null,analyser:null,level:0,discTimer:null,retryTimer:null,watchTimer:null};
+  var peer={pc:pc,iceQueue:(V.pendingIce[seat]||[]),failed:false,reconnecting:false,retries:0,audio:null,analyser:null,level:0,discTimer:null,retryTimer:null,watchTimer:null,offerTimer:null,connectTimer:null,localCands:[],candSeen:{},bornAt:Date.now()};
   delete V.pendingIce[seat];
   V.peers[seat]=peer;
   if(V.stream)V.stream.getAudioTracks().forEach(function(t){pc.addTrack(t,V.stream)});
   else pc.addTransceiver('audio',{direction:'recvonly'});
   pc.onicecandidate=function(e){
-    if(e.candidate)send({type:'rtc',to:seat,data:{kind:'ice',
-      candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate}});
+    if(e.candidate){var c=e.candidate.toJSON?e.candidate.toJSON():e.candidate;
+      peer.localCands.push(c);
+      send({type:'rtc',to:seat,data:{kind:'ice',candidate:c}});}
   };
+  // checking 卡死看门狗：7 秒没连通就重连+开中继（截图里座位1 checking 不动就是这个）
+  peer.connectTimer=setTimeout(function(){
+    if(V.peers[seat]===peer&&pc.iceConnectionState!=='connected'&&pc.iceConnectionState!=='completed'){
+      voiceRelayMaybe(true);voiceRetryPeer(seat,peer,'连接超时');
+    }
+  },window.__SG_VOICE_RELAY_MS||7000);
   pc.ontrack=function(e){
     var stream=e.streams&&e.streams[0];if(!stream)return;
     if(voiceIsLocalStream(stream,e.track))return; // 本地麦克风流绝不回放，防自己听见自己（耳返）
@@ -3338,9 +3349,22 @@ function voiceNewPeer(seat){
 async function voiceMakeOffer(seat,fresh){
   var peer=V.peers[seat];if(!peer)return;
   try{
-    var offer=await peer.pc.createOffer();
+    var offer=await peer.pc.createOffer(fresh?{}:{iceRestart:true});
     await peer.pc.setLocalDescription(offer);
-    send({type:'rtc',to:seat,data:{kind:'offer',sdp:peer.pc.localDescription,fresh:!!fresh}});
+    var sendOffer=function(){
+      if(V.peers[seat]!==peer||peer.pc.signalingState!=='have-local-offer')return;
+      send({type:'rtc',to:seat,data:{kind:'offer',sdp:peer.pc.localDescription,fresh:!!fresh}});
+      peer.localCands.forEach(function(c){send({type:'rtc',to:seat,data:{kind:'ice',candidate:c}})});
+    };
+    sendOffer();
+    // offer/answer 单发丢失会卡 have-local-offer：2 秒重发直到收到 answer
+    if(peer.offerTimer)clearInterval(peer.offerTimer);
+    var n=0;
+    peer.offerTimer=setInterval(function(){
+      if(V.peers[seat]!==peer||peer.pc.signalingState!=='have-local-offer'||++n>6){
+        clearInterval(peer.offerTimer);peer.offerTimer=null;return;}
+      sendOffer();
+    },2000);
   }catch(e){}
 }
 function voiceOffer(seat){voiceNewPeer(seat);voiceMakeOffer(seat,true)}
@@ -3360,12 +3384,23 @@ async function voiceOnSignal(from,data){
   try{
     if(data.kind==='renego'){
       var now=Date.now();
-      if(V._renegoAt&&V._renegoAt[from]&&now-V._renegoAt[from]<2500)return; // 防重建风暴（退避重连间隔>此值）
+      V._renegoIds=V._renegoIds||{};
+      if(data.id&&V._renegoIds[from]===data.id)return;
+      if(!data.id&&V._renegoAt&&V._renegoAt[from]&&now-V._renegoAt[from]<800)return;
+      if(data.id)V._renegoIds[from]=data.id;
       (V._renegoAt=V._renegoAt||{})[from]=now;
       voiceClosePeer(from);
       if(S&&S.you<from)voiceOffer(from);
     }else if(data.kind==='offer'){
       var existing=V.peers[from];
+      var ufrag=function(d){var m=d&&d.sdp&&/a=ice-ufrag:(\S+)/.exec(d.sdp);return m?m[1]:null};
+      // 同一 offer 重发（ufrag 相同）：不拆连接，直接重发 answer
+      if(existing&&existing.pc.remoteDescription&&ufrag(existing.pc.remoteDescription)
+         &&ufrag(existing.pc.remoteDescription)===ufrag(data.sdp)
+         &&existing.pc.signalingState==='stable'&&existing.pc.localDescription){
+        send({type:'rtc',to:from,data:{kind:'answer',sdp:existing.pc.localDescription}});
+        return;
+      }
       var peer;
       if(existing&&!data.fresh&&existing.pc.signalingState==='stable'){
         peer=existing; // ICE restart 的 offer：复用现有 pc 和 audio 元素，不拆连接
@@ -3381,10 +3416,13 @@ async function voiceOnSignal(from,data){
     }else if(data.kind==='answer'){
       var p2=V.peers[from];
       if(p2&&p2.pc.signalingState==='have-local-offer'){
+        if(p2.offerTimer){clearInterval(p2.offerTimer);p2.offerTimer=null}
         await p2.pc.setRemoteDescription(data.sdp);await voiceFlushIce(p2);
       }
     }else if(data.kind==='ice'){
       var p3=V.peers[from];
+      var ck=data.candidate&&data.candidate.candidate;
+      if(p3&&ck){if(p3.candSeen[ck])return;p3.candSeen[ck]=1}
       if(p3&&p3.pc.remoteDescription){try{await p3.pc.addIceCandidate(data.candidate)}catch(e){}}
       else if(p3)p3.iceQueue.push(data.candidate);
       else (V.pendingIce[from]=V.pendingIce[from]||[]).push(data.candidate);
@@ -3394,7 +3432,7 @@ async function voiceOnSignal(from,data){
 function voiceClosePeer(seat){
   var peer=V.peers[seat];if(!peer)return;
   delete V.peers[seat];V.speaking[seat]=false;
-  [peer.discTimer,peer.retryTimer,peer.watchTimer].forEach(function(t){if(t)clearTimeout(t)});
+  [peer.discTimer,peer.retryTimer,peer.watchTimer,peer.offerTimer,peer.connectTimer].forEach(function(t){if(t)clearTimeout(t)});
   try{peer.pc.onicecandidate=null;peer.pc.ontrack=null;peer.pc.oniceconnectionstatechange=null;
       peer.pc.onconnectionstatechange=null;peer.pc.close()}catch(e){}
   if(peer.audio){peer.audio.srcObject=null;peer.audio.remove()}
@@ -3412,6 +3450,106 @@ function voiceLevel(an){
   for(var i=0;i<buf.length;i++){var d=(buf[i]-128)/128;sum+=d*d}
   return Math.sqrt(sum/buf.length);
 }
+
+// ================= 中继语音兜底（MQTT 转发音频帧） =================
+// 直连/TURN 都连不上时（移动 NAT、免费 TURN 在国内不可达），音频改走已连通的
+// MQTT broker：16kHz 单声道 μ-law，VAD 门控只发有声帧。各自管自己麦、只听别人，
+// 规则与 WebRTC 一致；某人 WebRTC 已连通时忽略他的中继帧防双声。
+function voiceRelayMaybe(force){
+  if(!V.joined)return;
+  var bad=Object.keys(V.peers).some(function(k){
+    var st=V.peers[k].pc.iceConnectionState;
+    return st!=='connected'&&st!=='completed';});
+  if((force||bad)&&!V.relayOn){V.relayOn=true;voiceRelayStartTx();
+    voiceStatus('直连语音不稳，已开启中继语音兜底（稍有延迟），继续说话即可。');}
+  voiceRefreshBadges();
+}
+function voiceRelayStop(){
+  V.relayOn=false;
+  if(V.relayNode){try{V.relayNode.disconnect()}catch(e){}V.relayNode=null}
+  if(V.relaySrc){try{V.relaySrc.disconnect()}catch(e){}V.relaySrc=null}
+  V.relayPlay={};
+}
+function mulawEnc(x){
+  var BIAS=0x84,CLIP=32635;
+  var sign=x<0?0x80:0; x=Math.min(Math.abs(x),CLIP)+BIAS;
+  var exp=7; for(var m=0x4000;!(x&m)&&exp>0;m>>=1)exp--;
+  var mant=(x>>(exp+3))&0x0F;
+  return (~(sign|(exp<<4)|mant))&0xFF;
+}
+function mulawDec(u){
+  u=~u&0xFF; var sign=u&0x80,exp=(u>>4)&7,mant=u&0x0F;
+  var x=((mant<<3)+0x84)<<exp; x-=0x84;
+  return (sign?-x:x)/32768;
+}
+function voiceRelayEncode(inp,sr){
+  if(!V.relayOn||!V.joined||!V.micOn)return;
+  var sum=0; for(var i=0;i<inp.length;i++)sum+=inp[i]*inp[i];
+  var rms=Math.sqrt(sum/inp.length);
+  if(rms>0.012)V.relayHang=Date.now()+350;
+  if(Date.now()>V.relayHang)return;
+  var ratio=sr/16000,n=Math.floor(inp.length/ratio),bytes=new Uint8Array(n);
+  for(var j=0;j<n;j++)bytes[j]=mulawEnc(Math.max(-1,Math.min(1,inp[Math.floor(j*ratio)]))*32767);
+  var bin=''; for(var k=0;k<bytes.length;k+=1024)
+    bin+=String.fromCharCode.apply(null,bytes.subarray(k,k+1024));
+  V.relayTx++;
+  SgTransport.voicePub({from:S?S.you:-1,seq:++V.relaySeq,sr:16000,data:btoa(bin)});
+}
+function voiceRelayStartTx(){
+  if(V.relayNode||!V.stream||!V.ctx)return;
+  var startScript=function(){
+    try{
+      V.relaySrc=V.ctx.createMediaStreamSource(V.stream);
+      var node=V.ctx.createScriptProcessor(4096,1,1);
+      V.relayNode=node;
+      node.onaudioprocess=function(e){voiceRelayEncode(e.inputBuffer.getChannelData(0),e.inputBuffer.sampleRate)};
+      V.relaySrc.connect(node);node.connect(V.ctx.destination);
+    }catch(e){}
+  };
+  if(V.ctx.audioWorklet&&window.AudioWorkletNode){
+    var code="class P extends AudioWorkletProcessor{constructor(){super();this.buf=[]}"
+      +"process(i){var c=i[0]&&i[0][0];if(c){for(var j=0;j<c.length;j++)this.buf.push(c[j]);"
+      +"if(this.buf.length>=4096){this.port.postMessage(new Float32Array(this.buf.splice(0,4096)))}}return true}}"
+      +"registerProcessor('sg-voice-relay',P)";
+    var url=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
+    V.ctx.audioWorklet.addModule(url).then(function(){
+      if(V.relayNode||!V.stream)return;
+      V.relaySrc=V.ctx.createMediaStreamSource(V.stream);
+      var node=new AudioWorkletNode(V.ctx,'sg-voice-relay');
+      V.relayNode=node;
+      node.port.onmessage=function(e){voiceRelayEncode(e.data,V.ctx.sampleRate)};
+      V.relaySrc.connect(node);node.connect(V.ctx.destination);
+    }).catch(startScript);
+  }else startScript();
+}
+function voiceRelayOnFrame(payload){
+  if(!V.joined)return;
+  var m; try{m=JSON.parse(payload)}catch(e){return}
+  if(!m||m.from===undefined||!S||m.from===S.you)return; // 自己不听自己
+  var key=m.from+':'+m.seq;
+  if(V.relaySeen[key])return; V.relaySeen[key]=1;
+  if(Object.keys(V.relaySeen).length>4000)V.relaySeen={};
+  var peer=V.peers[m.from];
+  if(peer&&(peer.pc.iceConnectionState==='connected'||peer.pc.iceConnectionState==='completed')
+     &&(peer.level||0)>0.001)return; // 直连有声就不双播
+  voiceEnsureCtx(); if(!V.ctx)return;
+  var bin; try{bin=atob(m.data)}catch(e){return}
+  var n=bin.length,sr=m.sr||16000;
+  var buf=V.ctx.createBuffer(1,n,sr),ch=buf.getChannelData(0),peak=0;
+  for(var i=0;i<n;i++){ch[i]=mulawDec(bin.charCodeAt(i));peak=Math.max(peak,Math.abs(ch[i]))}
+  var src=V.ctx.createBufferSource();src.buffer=buf;
+  var g=V.ctx.createGain();g.gain.value=V.muteAll?0:V.volume;
+  src.connect(g);g.connect(V.ctx.destination);
+  var play=V.relayPlay[m.from]||(V.relayPlay[m.from]={next:0});
+  var now=V.ctx.currentTime;
+  if(play.next<now+0.03||play.next>now+0.6)play.next=now+0.12; // 抖动缓冲/追赶
+  src.start(play.next);play.next+=n/sr;
+  V.relayRx++;V.relayLastRx=Date.now();
+  if(peer)peer.level=Math.max(peer.level||0,peak*0.5);
+  if(!V.relayOn){V.relayOn=true;voiceRelayStartTx()} // 对方已中继，我也开中继发送
+}
+SgTransport.onVoiceRelay=voiceRelayOnFrame;
+
 function voiceStartLevels(){
   if(V.levelTimer)return;
   V.levelTimer=setInterval(function(){
@@ -3471,6 +3609,7 @@ function voiceDiagTick(){
         if(pair)p.candType=(cands[pair.localCandidateId]||'?')+'-'+(cands[pair.remoteCandidateId]||'?');
       }).catch(function(){p._candBusy=false})}
   });
+  lines.push('中继语音:'+(V.relayOn?'开':'关')+' 发帧'+V.relayTx+' 收帧'+V.relayRx+(V.relayLastRx?' 最近收帧'+Math.round((Date.now()-V.relayLastRx)/1000)+'秒前':''));
   if(!Object.keys(V.peers).length)lines.push('暂无语音连接（等其他人加入语音）');
   el.textContent=lines.join('\n');
 }

@@ -8,7 +8,7 @@
 //            sgs1/<房间号>/presence（房主在线 retained + 遗嘱，含 broker 声明）
 (function (global) {
   'use strict';
-  var VERSION = '2027-01-02.26';
+  var VERSION = '2027-01-02.27';
   var BROKERS = global.__SG_BROKERS || [
     'wss://broker-cn.emqx.io:8084/mqtt',
     'wss://broker.emqx.io:8084/mqtt',
@@ -65,7 +65,11 @@
       { urls: 'turn:staticauth.openrelay.metered.ca:80', username: tc.username, credential: tc.credential },
       { urls: 'turn:staticauth.openrelay.metered.ca:443', username: tc.username, credential: tc.credential },
       { urls: 'turn:staticauth.openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential },
-      { urls: 'turns:staticauth.openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential }
+      { urls: 'turns:staticauth.openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential },
+      { urls: 'turn:staticauth.openrelay.metered.ca:3478', username: tc.username, credential: tc.credential },
+      { urls: 'turn:openrelay.metered.ca:80', username: tc.username, credential: tc.credential },
+      { urls: 'turn:openrelay.metered.ca:443', username: tc.username, credential: tc.credential },
+      { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: tc.username, credential: tc.credential }
     ];
   }
   global.__SG_ICE_SERVERS = iceServers;
@@ -168,7 +172,7 @@
     VERSION: VERSION,
     role: null, code: null, mqtt: null, broker: null, room: null,
     spectator: false, seat: null, // 客人加入结果：spectator=true 时 seat=-1（观战）
-    onMessage: null, onClose: null, onStatus: null, onOpen: null, onToken: null,
+    onMessage: null, onClose: null, onStatus: null, onOpen: null, onToken: null, onVoiceRelay: null,
     _sendQueue: [], _mqtts: [], _dc: null, _peers: {}, _cidSeat: {}, _guest: null, _local: null, _hostTimer: null,
 
     status: function (s) { if (this.onStatus) this.onStatus(s); },
@@ -244,6 +248,7 @@
     _hostWire: function (r) {
       var self = this;
       r.mqtt.subscribe('sgs1/' + self.code + '/h', function (payload) { self._hostSignal(payload); });
+      r.mqtt.subscribe('sgs1/' + self.code + '/vr', function (payload) { if (self.onVoiceRelay) self.onVoiceRelay(payload); });
       r.mqtt.onclose = function () { self._hostReconnect(r.broker); };
     },
     _hostReconnect: function (url) {
@@ -474,6 +479,7 @@
     _guestWire: function (r) {
       var self = this, g = self._guest, code = self.code;
       r.mqtt.subscribe('sgs1/' + code + '/g/' + g.cid, function (payload) { self._guestSignal(payload); });
+      r.mqtt.subscribe('sgs1/' + code + '/vr', function (payload) { if (self.onVoiceRelay) self.onVoiceRelay(payload); });
       r.mqtt.subscribe('sgs1/' + code + '/presence', function (pl) {
         var pres = parsePresence(pl);
         if (pres.online) {
@@ -667,6 +673,14 @@
       } else {
         this._sendQueue.push(text);
       }
+    },
+    // 语音中继兜底：音频帧经已连通的 MQTT broker 转发（只发一个 broker，收端按 seq 去重）
+    voicePub: function (obj) {
+      if (!this.code) return;
+      var list = this._mqtts.filter(function (r) { return r.mqtt && r.mqtt.connected; });
+      var r = list[0] || (this.mqtt ? { mqtt: this.mqtt } : null);
+      if (!r) return;
+      try { r.mqtt.publish('sgs1/' + this.code + '/vr', JSON.stringify(obj)); } catch (e) {}
     },
     leave: function () {
       try {
