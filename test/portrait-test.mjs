@@ -1,0 +1,62 @@
+// 竖版验收：5/6/7/8人 × 390x844 / 360x740 竖屏，座位不重叠、自己右下、手牌左下、无横屏提示
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.mp3':'audio/mpeg', '.webp':'image/webp', '.png':'image/png' };
+const server = createServer(async (req, res) => {
+  try { let p = decodeURIComponent(new URL(req.url,'http://x').pathname); if(p==='/')p='/index.html';
+    const data = await readFile(join(ROOT, normalize(p).replace(/^(\.\.[/\\])+/,'')));
+    res.writeHead(200,{'content-type':MIME[extname(p)]||'application/octet-stream'}); res.end(data);
+  } catch { res.writeHead(404); res.end('nf'); }
+});
+const { attachMiniBroker } = await import('./mini-broker.mjs'); attachMiniBroker(server);
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base=`http://127.0.0.1:${server.address().port}/`;
+let chromium; try{({chromium}=await import('playwright'));}
+catch{({chromium}=await import(process.env.HOME+'/workspace/tools/guanmo-studio/node_modules/playwright/index.mjs'));}
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||(process.env.HOME+'/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'),
+ args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--no-sandbox','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection']});
+const assert=(c,m)=>{if(!c)throw new Error('ASSERT: '+m);console.log('ok -',m);};
+for(const vp of [{width:390,height:844},{width:360,height:740}]){
+ for(const size of [5,6,7,8]){
+  const ctx=await browser.newContext({viewport:vp,isMobile:true,hasTouch:true});
+  const page=await ctx.newPage(); page.on('pageerror',e=>console.log('[pageerror]',e.message));
+  await page.addInitScript(port=>{window.__AI_DELAY_MS=120;window.__SG_BROKERS=['ws://127.0.0.1:'+port+'/mqtt'];window.__SG_ICE=[];},server.address().port);
+  await page.addInitScript({path:join(ROOT,'test','fake-rtc.js')});
+  await page.goto(base); await page.fill('#name','房主');
+  await page.click('.sizebtn[data-size="'+size+'"]'); await page.click('#create');
+  await page.waitForFunction(()=>window.S&&S.code,null,{timeout:20000});
+  await page.click('#start'); await page.waitForFunction(()=>S.started,null,{timeout:10000});
+  await page.evaluate(()=>send({type:'auto',value:true}));
+  await page.waitForFunction(()=>S.game&&S.game.phase==='playing',null,{timeout:60000});
+  await page.waitForTimeout(2500);
+  const info=await page.evaluate(()=>{
+    const rect=el=>{const r=el.getBoundingClientRect();return{l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
+    const seats=[...document.querySelectorAll('.pl')].map(el=>({seat:el.dataset.seat,self:el.classList.contains('selfseat'),...rect(el)}));
+    const ov=[];for(let i=0;i<seats.length;i++)for(let j=i+1;j<seats.length;j++){const a=seats[i],b=seats[j];
+      const ox=Math.min(a.r,b.r)-Math.max(a.l,b.l),oy=Math.min(a.b,b.b)-Math.max(a.t,b.t);
+      if(ox>2&&oy>2)ov.push(a.seat+'x'+b.seat+':'+Math.round(ox)+'x'+Math.round(oy));}
+    const self=seats.find(s=>s.self), hand=[...document.querySelectorAll('#hand .pcard')].map(rect);
+    const stage=rect(document.querySelector('#stage'));
+    const stageOv=seats.filter(s=>!s.self).filter(s=>Math.min(s.r,stage.r)-Math.max(s.l,stage.l)>4&&Math.min(s.b,stage.b)-Math.max(s.t,stage.t)>4).map(s=>s.seat);
+    return{seats:seats.length,ov,stageOv,
+      rotate:getComputedStyle(document.querySelector('#rotateTip')).display,
+      selfRight:!!self&&self.l>innerWidth*0.55,selfBottom:!!self&&self.b>innerHeight-30,
+      handLeft:hand.length?rect(document.querySelector('#hand')).r<=(self?self.l+2:innerWidth):null,
+      handN:hand.length,ver:window.SG_VERSION,
+      dims:[innerWidth,innerHeight,Math.round(document.querySelector('#table').getBoundingClientRect().height),Math.round(document.querySelector('#bottombar').getBoundingClientRect().height),self&&Math.round(self.l)],out:seats.filter(s=>s.l<-4||s.r>innerWidth+4||s.t<30).map(s=>s.seat)};
+  });
+  console.log(vp.width+'x'+vp.height,size+'人',JSON.stringify(info));
+  assert(info.seats===size,size+'人座位齐');
+  assert(info.ov.length===0,size+'人竖版座位无重叠 '+info.ov.join(','));
+  assert(info.rotate==='none','竖版无横屏提示');
+  assert(info.selfRight&&info.selfBottom,'自己右下大卡');
+  assert(info.handLeft!==false,'手牌在自己卡左侧');
+  assert(info.out.length===0,'座位不出屏 '+info.out.join(','));
+  await page.screenshot({path:join(ROOT,'test','portrait-'+size+'p-'+vp.width+'.png')});
+  await ctx.close();
+ }
+}
+await browser.close();server.close();console.log('PORTRAIT TEST PASS');

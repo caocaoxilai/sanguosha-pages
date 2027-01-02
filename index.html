@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2026-12-30.22) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.23) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -285,7 +285,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2026-12-30.22) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2027-01-02.23) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -811,6 +811,80 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  display:flex;flex-direction:column;align-items:center;background:rgba(10,6,3,.68);border-radius:6px;padding:4px 1px;z-index:4}
 .pl.selfseat .hpbox .hpn{display:none}
 .pl.selfseat{padding-left:19px}.pl.selfseat .genavatar{margin-left:0}
+
+/* ---------- v.23 竖版牌桌（参考抖音小游戏竖版：上3/左右各2/自己右下大卡/手牌左下） ---------- */
+@media (orientation:portrait) and (max-width:900px){
+ body.ingame #rotateTip{display:none!important}
+ #topbar{flex-basis:38px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px;padding-right:6px}
+ #topbar::-webkit-scrollbar{display:none}
+ #banner{flex:0 0 96px;font-size:11.5px}
+ .topbtn{padding:5px 7px;font-size:11.5px;white-space:nowrap}
+ #fsbtn{display:none}
+ #table:before{inset:5px;border-radius:22px}
+ .pl{width:min(25.5vw,104px);height:min(33vw,136px)}
+ .pl .genavatar{left:15px}
+ .pl .genname2{font-size:13px}
+ .pl .nm{font-size:9px}
+ .pl .seatmeta{bottom:35px;font-size:9px}
+ .pl .chips{bottom:54px;max-height:20px}
+ #center{top:57%;width:96vw}
+ #stage{flex-direction:column;gap:4px}
+ #stagecards{min-height:74px}
+ .pcard.stage{width:56px;height:74px}
+ .pcard.recent{width:30px;height:40px}
+ #stagerecent{width:auto;flex-wrap:nowrap}
+ #stagecapwrap{width:auto;max-width:50vw;pointer-events:none;align-items:center;text-align:center}
+ #turnbanner{max-width:50vw;white-space:normal;text-align:center}
+ #stagecap{text-align:center}
+ #stagesettle{display:none}
+ #stage{pointer-events:none} #stagecards{pointer-events:auto}
+ #bigname{top:43%;font-size:30px;letter-spacing:4px}
+ #warreport{left:6px;top:auto;bottom:46px;max-width:148px;z-index:15}
+ #piles{left:6px;top:auto;bottom:8px;transform:none;z-index:14}
+ #actiondock{left:57%;bottom:6px;width:min(430px,64vw)}
+ #actions{gap:6px;max-height:96px}
+ #actions button{min-height:42px;padding:8px 14px;font-size:14px}
+ #playerinfo{width:94vw;max-height:calc(100% - 16px)}
+ #pool .pcard.pool{width:56px;height:74px}
+ #bottombar{flex-basis:198px;flex-wrap:wrap;gap:5px;padding:5px 6px calc(6px + var(--sab))}
+ #actioncol{order:0;flex:1 1 100%;height:34px}
+ #carddesc{height:34px;flex:none;font-size:11px;padding:4px 8px}
+ #hand{order:1;flex:1 1 0;min-width:0;height:152px;padding:34px 2px 4px;justify-content:flex-start}
+ #hand .pcard{width:66px;height:88px;margin-left:-20px}
+ #hand .pcard:first-child{margin-left:2px}
+ #hand .pcard.sel{transform:translateY(-24px) scale(1.13) rotate(0deg)!important}
+ #selfslot{order:2;flex:0 0 118px;height:152px}
+ .pl.selfseat{display:block;width:118px;height:152px;padding:0;overflow:hidden}
+ .pl.selfseat .genavatar{position:absolute;inset:0 0 0 15px;width:auto;height:auto;min-height:0;border-radius:0 8px 8px 0}
+ .pl.selfseat .seatmain{position:absolute;left:15px;right:0;bottom:0;padding:16px 5px 4px;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(10,6,3,.9) 45%);z-index:3}
+ .pl.selfseat .genname2{font-size:16px;color:#ffe9b8;text-shadow:0 1px 3px #000}
+ .pl.selfseat .nm{color:#d8c8a8;font-size:9.5px}
+ .pl.selfseat .chips{position:absolute;left:18px;right:3px;bottom:56px;max-height:34px;z-index:3}
+ .pl.selfseat [data-vseat]{right:4px;bottom:auto;top:4px;z-index:4}
+ #selectwrap:not(.hidden){top:38px}
+ .gengrid{flex-wrap:wrap;overflow-y:auto;overflow-x:hidden;align-content:flex-start}
+ .gencard{flex:0 0 calc(50% - 5px);min-height:300px}
+ .genart{height:110px}
+ #confirmgen{flex-basis:160px}
+ #logwrap{width:min(340px,90vw)}
+ body.ingame #voicebar{right:6px;width:min(360px,94vw)}
+}
+@media (orientation:portrait) and (max-width:900px) and (max-height:700px){
+ .pl{width:23vw;height:29vw}
+ .pl .genname2{font-size:11.5px}
+ .pl .seatmeta{bottom:31px}
+ .pl .chips{display:none}
+ #bottombar{flex-basis:182px}
+ #hand{height:136px;padding-top:28px}
+ #hand .pcard{width:58px;height:78px;margin-left:-18px}
+ #selfslot{flex-basis:104px;height:136px}
+ .pl.selfseat{width:104px;height:136px}
+ #center{top:60%}
+ .pcard.stage{width:48px;height:64px}
+ #stagecards{min-height:64px}
+ #bigname{font-size:24px}
+}
 </style></head><body>
 <div id="toast"></div>
 <div id="lppopup" class="hidden"><div id="lpbox"><button id="lpclose" class="popclose" aria-label="关闭">×</button><div id="lpinner" class="paper"></div></div></div>
@@ -862,7 +936,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
   </div></div>
   <div class="card" style="font-size:13px;line-height:1.7;color:#cbbfa5">
     玩法：开局先选将（主公先选，每人 5 选 1），主公公开，其余身份隐藏。反贼杀主公、主忠清反贼内奸、内奸单挑杀主公。
-    点选手牌再点目标出牌；人不够 AI 自动补位，一个人也能开。进入对局后请横屏游玩。
+    点选手牌再点目标出牌；人不够 AI 自动补位，一个人也能开。横屏竖屏都能玩，竖屏自动切竖版牌桌。
   </div>
 </div>
 
@@ -954,10 +1028,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2026-12-30.22';</script>
-<script src="js/mqtt.js?v=2026-12-30.22"></script>
-<script src="js/transport.js?v=2026-12-30.22"></script>
-<script src="js/lines.js?v=2026-12-30.22"></script>
+<script>window.SG_VERSION='2027-01-02.23';</script>
+<script src="js/mqtt.js?v=2027-01-02.23"></script>
+<script src="js/transport.js?v=2027-01-02.23"></script>
+<script src="js/lines.js?v=2027-01-02.23"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -1214,7 +1288,7 @@ function seatFlyVars(seat,g,mainEl){
     }
   }
   var n=g.players.length,r=(seat-S.you+n)%n;
-  var pos=r===0?[50,96]:((SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16]);
+  var pos=seatPosFor(n,r);
   dx=Math.round((pos[0]-50)*4.2);dy=Math.round((pos[1]-54)*2.6);
   return '--dx:'+dx+'px;--dy:'+dy+'px;--rot:'+(dx<0?-7:7)+'deg';
 }
@@ -1289,7 +1363,7 @@ function renderStage(g){
 // 回合/响应高亮：整屏边缘光晕 + 顶部横幅（箭头指向当前座位）
 function seatAngle(seat,g){
   var n=g.players.length,r=(seat-S.you+n)%n;
-  var pos=r===0?[50,96]:((SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16]);
+  var pos=seatPosFor(n,r);
   // 箭头字符 ➤ 默认指向右，按座位相对桌面中心的方向旋转
   return Math.round(Math.atan2(pos[1]-50,pos[0]-50)*180/Math.PI);
 }
@@ -1391,11 +1465,27 @@ var SEAT_POS={
  7:[[91,70],[91,28],[66,22],[34,22],[9,28],[9,70]],
  8:[[91,70],[91,28],[69,22],[50,20],[31,22],[9,28],[9,70]]
 };
+// 竖版座位（抖音小游戏式）：8人=上排3+左右各2，自己右下大卡；其余人数同理收拢
+var SEAT_POS_P={
+ 2:[[50,16]],
+ 3:[[84,30],[16,30]],
+ 4:[[86,42],[50,14],[14,42]],
+ 5:[[86,40],[72,14],[28,14],[14,40]],
+ 6:[[86.5,63],[86.5,38],[50,14],[13.5,38],[13.5,63]],
+ 7:[[86.5,63],[86.5,38],[72,14],[28,14],[13.5,38],[13.5,63]],
+ 8:[[86.5,63],[86.5,38],[82.5,14],[50,14],[17.5,14],[13.5,38],[13.5,63]]
+};
+function isPortraitTable(){return window.matchMedia&&matchMedia('(orientation:portrait) and (max-width:900px)').matches}
+function seatPosFor(n,r){
+  if(r===0)return isPortraitTable()?[82,88]:[50,96];
+  var map=isPortraitTable()?SEAT_POS_P:SEAT_POS;
+  return (map[n]||map[8])[r-1]||[50,16];
+}
 function seatStyle(p,g){
   var n=g.players.length;
   var r=(p.seat-S.you+n)%n;
   if(r===0)return '';
-  var pos=(SEAT_POS[n]||SEAT_POS[8])[r-1]||[50,16];
+  var pos=seatPosFor(n,r);
   return 'left:'+pos[0]+'%;top:'+pos[1]+'%;';
 }
 function seatHTML(p,g){
@@ -1514,11 +1604,18 @@ function renderChainLinks(){
   });
   layer.innerHTML=html+'</svg>';
 }
-window.addEventListener('resize',function(){renderChainLinks()});
-window.addEventListener('orientationchange',function(){setTimeout(renderChainLinks,80)});
+var _rzT=null,_wasPortrait=null;
+function onViewportChange(){
+  var p=isPortraitTable();
+  if(_wasPortrait!==null&&p!==_wasPortrait&&S&&S.started)render();
+  _wasPortrait=p;renderChainLinks();
+}
+window.addEventListener('resize',function(){clearTimeout(_rzT);_rzT=setTimeout(onViewportChange,120)});
+window.addEventListener('orientationchange',function(){setTimeout(onViewportChange,120)});
 
 // 全屏 + 横屏锁定（失败静默，不报错）
 function lockLandscape(){
+  if(isPortraitTable())return; // 竖版可玩，不强行转横屏
   try{
     if(screen.orientation&&screen.orientation.lock){
       var p=screen.orientation.lock('landscape');
@@ -1536,7 +1633,7 @@ function goFullscreen(){
       else lockLandscape();
     }else{
       lockLandscape();
-      toast('当前浏览器不支持网页全屏，请手动把手机横过来');
+      toast('当前浏览器不支持网页全屏，竖屏也能直接玩');
     }
   }catch(e){lockLandscape()}
 }
