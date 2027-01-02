@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.24) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.25) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -83,6 +83,7 @@ button:disabled{opacity:.45}
 /* ---------- 横屏围桌布局 ---------- */
 #game:not(.hidden){display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:#14100d}
 #topbar{flex:0 0 38px;display:flex;align-items:center;gap:6px;padding:4px 8px;background:linear-gradient(180deg,#33261a,#241b14);border-bottom:1px solid #c9973f66;z-index:30}
+#selfequip{display:none}
 #banner{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:#f0e6d8}
 .topbtn{flex:0 0 auto;padding:6px 9px;font-size:13px;border-radius:8px;background:#4a3a28}
 #table{flex:1;min-height:0;position:relative;overflow:hidden;background:
@@ -285,7 +286,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2027-01-02.24) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2027-01-02.25) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -815,9 +816,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 /* ---------- v.23 竖版牌桌（参考抖音小游戏竖版：上3/左右各2/自己右下大卡/手牌左下） ---------- */
 @media (orientation:portrait) and (max-width:900px){
  body.ingame #rotateTip{display:none!important}
- #topbar{flex-basis:38px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px;padding-right:6px}
+ #topbar{flex-basis:38px;overflow:hidden;scrollbar-width:none;gap:4px;padding-right:6px;justify-content:flex-end}
  #topbar::-webkit-scrollbar{display:none}
- #banner{flex:0 0 96px;font-size:11.5px}
+ #banner{display:none} /* v.25 竖版顶栏去掉左上等待文字，托管等按钮显示全不溢出 */
+ #autobtn{flex:0 0 auto}
  .topbtn{padding:5px 7px;font-size:11.5px;white-space:nowrap}
  #fsbtn{display:none}
  #table:before{inset:5px;border-radius:22px}
@@ -827,11 +829,23 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  .pl .nm{font-size:9px}
  .pl .seatmeta{bottom:35px;font-size:9px}
  .pl .chips{bottom:54px;max-height:20px}
- /* v.24 出牌区移到右下偏中（自己卡上方、右侧座位下方），飞牌终点随实际坐标自动跟随 */
- #center{left:auto;right:4px;top:87%;width:min(48vw,196px);transform:translateY(-50%)}
+ /* v.25 自己装备栏：自己大卡上方（约x0.83/y0.71），图标+全名，长按看用途 */
+ #selfequip{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;position:fixed;right:6px;
+  bottom:calc(198px + var(--sab,0px) + 6px);max-width:74vw;z-index:14}
+ body.hasequip #center{margin-top:-40px}
+ body.hasequip #turnbanner{display:none}
+ #selfequip.hidden{display:none}
+ .seqitem{display:inline-flex;align-items:center;gap:4px;background:rgba(20,16,13,.88);
+  border:1px solid #c9973f;border-radius:999px;padding:2px 8px 2px 5px;color:#ffe9b8;
+  font-size:11.5px;font-weight:800;line-height:1.3;box-shadow:0 4px 10px rgba(0,0,0,.45);white-space:nowrap}
+ .seqitem svg{width:17px;height:13px;display:block}
+ .pl.selfseat .chip.equip{display:none}
+ /* v.25 当前牌回屏幕中心（约53%/45%），近期小卡+说明仍在右下偏中；飞牌终点随大卡实际坐标 */
+ #center{left:auto;right:4px;top:calc(87% - 25px);width:min(48vw,196px);transform:none}
  #stage{flex-direction:column;gap:4px;align-items:flex-end;margin:0}
- #stagecards{min-height:69px;justify-content:flex-end}
- .pcard.stage{width:52px;height:69px}
+ #stagecards{min-height:37px;justify-content:flex-end}
+ #stagemain{position:fixed;left:calc(53vw - 62px);top:calc(45vh - 41px);width:124px;justify-content:center;z-index:6;pointer-events:auto}
+ .pcard.stage{width:62px;height:82px}
  .pcard.recent{width:28px;height:37px}
  #stagerecent{width:auto;flex-wrap:nowrap}
  #stagecapwrap{width:auto;max-width:100%;pointer-events:none;align-items:flex-end;text-align:right}
@@ -841,7 +855,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  #poolwrap{width:94vw;margin-left:calc(100% - 94vw)}
  #stagesettle{display:none}
  #stage{pointer-events:none} #stagecards{pointer-events:auto}
- #bigname{top:43%;font-size:30px;letter-spacing:4px}
+ #bigname{top:34%;font-size:30px;letter-spacing:4px}
  #warreport{left:6px;top:auto;bottom:46px;max-width:148px;z-index:15}
  #piles{left:6px;top:auto;bottom:8px;transform:none;z-index:14}
  #actiondock{left:27%;bottom:6px;width:min(430px,54vw)} /* v.24 避开右下出牌区说明 */
@@ -874,9 +888,11 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  body.ingame #voicebar{right:6px;width:min(360px,94vw)}
 }
 @media (orientation:portrait) and (max-width:900px) and (max-height:800px){
- #center{top:89%}
- #stagecards{min-height:64px}
- .pcard.stage{width:48px;height:64px}
+ #selfequip{bottom:calc(203px + var(--sab,0px) + 6px)}
+ #center{top:calc(89% - 23px)}
+ #stagecards{min-height:37px}
+ #stagemain{top:calc(45vh - 37px)}
+ .pcard.stage{width:56px;height:74px}
 }
 @media (orientation:portrait) and (max-width:900px) and (max-height:700px){
  .pl{width:23vw;height:29vw}
@@ -888,9 +904,11 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  #hand .pcard{width:58px;height:78px;margin-left:-18px}
  #selfslot{flex-basis:104px;height:136px}
  .pl.selfseat{width:104px;height:136px}
- #center{top:87.5%}
- .pcard.stage{width:48px;height:64px}
- #stagecards{min-height:64px}
+ #selfequip{bottom:calc(182px + var(--sab,0px) + 6px)}
+ #center{top:calc(87.5% - 23px)}
+ #stagemain{top:calc(45vh - 37px)}
+ .pcard.stage{width:56px;height:74px}
+ #stagecards{min-height:37px}
  #bigname{font-size:24px}
 }
 </style></head><body>
@@ -1014,6 +1032,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
       <div id="modebar" class="hidden"></div>
       <div id="poolwrap" class="hidden"><div id="poollabel">点选一张牌：</div><div id="pool"></div></div>
     </div>
+    <div id="selfequip" class="hidden"></div>
     <div id="actiondock"><div id="actions"></div></div>
     <div id="playerinfo" class="paper hidden"></div>
   </div>
@@ -1036,10 +1055,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2027-01-02.24';</script>
-<script src="js/mqtt.js?v=2027-01-02.24"></script>
-<script src="js/transport.js?v=2027-01-02.24"></script>
-<script src="js/lines.js?v=2027-01-02.24"></script>
+<script>window.SG_VERSION='2027-01-02.25';</script>
+<script src="js/mqtt.js?v=2027-01-02.25"></script>
+<script src="js/transport.js?v=2027-01-02.25"></script>
+<script src="js/lines.js?v=2027-01-02.25"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -1522,7 +1541,7 @@ function seatHTML(p,g){
     +(p.chained?'<span class="badge chain">🔗横置</span>':'')
     +(tgtIdx>=0?'<span class="badge tgt">目标'+(tgtIdx+1)+'</span>':'')
     +(!p.alive?'<span class="badge vfail">已阵亡</span>':'');
-  var chips=equipCards(p).map(function(c){return chipHTML(c,'')}).join('')
+  var chips=equipCards(p).map(function(c){return chipHTML(c,'equip')}).join('')
     +judgeCards(p).map(function(c){return chipHTML(c,'judge')}).join('')
     +(p.marks||[]).map(function(mk){return '<span class="chip mark">'+esc(mk)+'</span>'}).join('');
   var voice=p.isAI?'':'<span data-vseat="'+p.seat+'">'+voiceBadge(p.seat)+'</span>';
@@ -1996,6 +2015,16 @@ function render(){
   $('players').innerHTML=g.players.filter(function(p){return p.seat!==S.you}).map(function(p){return seatHTML(p,g)}).join('');
   var selfP=g.players[S.you];
   $('selfslot').innerHTML=selfP?seatHTML(selfP,g):'';
+  // 竖版自己装备栏（自己大卡上方，图标+全名，长按看用途）；横屏仍在自己座位 chips 里
+  var seq=selfP?equipCards(selfP):[];
+  var seEl=$('selfequip');
+  seEl.innerHTML=seq.map(function(c){
+    return '<span class="seqitem" data-lp="card:'+c.type+'|'+(c.suit||'')+'|'+(c.num||'')+'" title="'
+      +esc(cardName(c.type)+'：'+(CARD_DESC[c.type]||''))+'">'+cardArtSVG(c.type)
+      +'<span>'+esc(cardName(c.type))+'</span></span>';
+  }).join('');
+  seEl.classList.toggle('hidden',!seq.length);
+  document.body.classList.toggle('hasequip',!!seq.length);
   $('players').classList.toggle('spotlight',g.phase==='playing');
   renderChainLinks();requestAnimationFrame(renderChainLinks);
   renderTurnHighlight(g);

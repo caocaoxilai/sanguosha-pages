@@ -60,7 +60,7 @@ await page.click('#create');
 await page.waitForFunction(()=>window.S&&S.code,null,{timeout:20000});
 await page.click('#start');
 await page.waitForFunction(()=>S.started,null,{timeout:10000});
-assert(await page.evaluate(()=>window.SG_VERSION)==='2027-01-02.24','版本 2027-01-02.24');
+assert(await page.evaluate(()=>window.SG_VERSION)==='2027-01-02.25','版本 2027-01-02.25');
 await page.click('#logbtn');
 assert(await page.evaluate(()=>!document.querySelector('#logwrap').classList.contains('hidden')),'日志打开');
 const box=await page.evaluate(()=>{const r=document.querySelector('#logclose').getBoundingClientRect();const w=document.querySelector('#logwrap').getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,wx:w.x,wy:w.y}});

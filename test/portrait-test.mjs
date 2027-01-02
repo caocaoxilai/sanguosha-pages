@@ -34,6 +34,7 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   await page.waitForTimeout(2500);
   await page.waitForFunction(()=>!document.querySelector('#stage').classList.contains('hidden')&&document.querySelector('#stagemain').getBoundingClientRect().width>0,null,{timeout:15000}).catch(()=>{});
   const info=await page.evaluate(()=>{
+    const me=S.game.players[S.you];me.equip={weapon:{type:'fangtian',suit:'diamond',num:12},armor:{type:'bagua',suit:'spade',num:2},plus:{type:'dilu',suit:'club',num:5}};render();
     const rect=el=>{const r=el.getBoundingClientRect();return{l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
     const seats=[...document.querySelectorAll('.pl')].map(el=>({seat:el.dataset.seat,self:el.classList.contains('selfseat'),...rect(el)}));
     const ov=[];for(let i=0;i<seats.length;i++)for(let j=i+1;j<seats.length;j++){const a=seats[i],b=seats[j];
@@ -54,6 +55,17 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
       centerSeatOv:seats.filter(s=>overlap(s,center)).map(s=>s.seat),
       centerHandOv:overlap(handBox,center),
       centerXY:[(center.l+center.r)/2/innerWidth,(center.t+center.b)/2/innerHeight],
+      mainXY:(()=>{const m=rect(document.querySelector('#stagemain'));return[(m.l+m.r)/2/innerWidth,(m.t+m.b)/2/innerHeight];})(),
+      recentXY:(()=>{const e=document.querySelector('#stagerecent');if(!e||!e.children.length)return null;const m=rect(e);return[(m.l+m.r)/2/innerWidth,(m.t+m.b)/2/innerHeight];})(),
+      mainSeatOv:seats.filter(s=>overlap(s,rect(document.querySelector('#stagemain')))).map(s=>s.seat),
+      bannerDisp:getComputedStyle(document.querySelector('#banner')).display,
+      topOverflow:document.querySelector('#topbar').scrollWidth>document.querySelector('#topbar').clientWidth+1,
+      autoRect:rect(document.querySelector('#autobtn')),autoText:document.querySelector('#autobtn').textContent,
+      seq:(()=>{const e=document.querySelector('#selfequip');const m=rect(e);
+        return{xy:[(m.l+m.r)/2/innerWidth,(m.t+m.b)/2/innerHeight],text:e.textContent,
+          items:e.querySelectorAll('.seqitem').length,lp:[...e.querySelectorAll('.seqitem')].map(x=>x.dataset.lp),
+          ovSeat:seats.filter(s=>overlap(s,m)).map(s=>s.seat),ovHand:overlap(handBox,m),
+          ovCap:overlap(rect(document.querySelector('#stagecapwrap')),m)};})(),
       rotate:getComputedStyle(document.querySelector('#rotateTip')).display,
       selfRight:!!self&&self.l>innerWidth*0.55,selfBottom:!!self&&self.b>innerHeight-30,
       handLeft:hand.length?rect(document.querySelector('#hand')).r<=(self?self.l+2:innerWidth):null,
@@ -67,11 +79,19 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   assert(info.selfRight&&info.selfBottom,'自己右下大卡');
   assert(info.handLeft!==false,'手牌在自己卡左侧');
   assert(info.out.length===0,'座位不出屏 '+info.out.join(','));
-  assert(info.centerXY[0]>0.62&&info.centerXY[1]>0.56&&info.centerXY[1]<0.76,'出牌区在右下偏中 '+info.centerXY.map(v=>v.toFixed(2)).join(','));
-  assert(info.centerSeatOv.length===0,'出牌区不遮座位 '+info.centerSeatOv.join(','));
-  assert(!info.centerHandOv,'出牌区不遮手牌');
-  assert(info.center.r<=vp.width+2&&info.center.l>=0,'出牌区不出屏');
-  assert(info.fly&&Math.abs(info.fly.dx-info.fly.wantDx)<=1&&Math.abs(info.fly.dy-info.fly.wantDy)<=1,'飞牌从头像飞向新出牌区 '+JSON.stringify(info.fly));
+  assert(Math.abs(info.mainXY[0]-0.53)<0.04&&Math.abs(info.mainXY[1]-0.45)<0.04,'当前牌在屏幕中心 '+info.mainXY.map(v=>v.toFixed(2)).join(','));
+  assert(info.mainSeatOv.length===0,'当前牌不遮座位 '+info.mainSeatOv.join(','));
+  if(info.recentXY)assert(info.recentXY[0]>0.6&&info.recentXY[1]>0.52&&info.recentXY[1]<0.78,'近期小牌仍在右下 '+info.recentXY.map(v=>v.toFixed(2)).join(','));
+  assert(info.centerSeatOv.length===0,'小牌区不遮座位 '+info.centerSeatOv.join(','));
+  assert(!info.centerHandOv,'小牌区不遮手牌');
+  assert(info.center.r<=vp.width+2&&info.center.l>=0,'小牌区不出屏');
+  assert(info.fly&&Math.abs(info.fly.dx-info.fly.wantDx)<=1&&Math.abs(info.fly.dy-info.fly.wantDy)<=1,'飞牌从头像飞向屏幕中心 '+JSON.stringify(info.fly));
+  assert(info.bannerDisp==='none','竖版顶栏无等待文字');
+  assert(!info.topOverflow&&info.autoRect.r<=vp.width&&info.autoRect.l>=0&&info.autoText.includes('托管'),'托管显示全顶栏不溢出 '+JSON.stringify(info.autoRect));
+  assert(info.seq.items===3&&info.seq.text.includes('方天画戟')&&info.seq.text.includes('八卦阵')&&info.seq.text.includes('的卢'),'自己装备图标+全名 '+info.seq.text);
+  assert(info.seq.lp.every(x=>x.startsWith('card:')),'装备长按看用途 '+info.seq.lp.join(','));
+  assert(info.seq.xy[0]>0.62&&info.seq.xy[1]>0.62&&info.seq.xy[1]<0.79,'装备栏在自己大卡上方 '+info.seq.xy.map(v=>v.toFixed(2)).join(','));
+  assert(info.seq.ovSeat.length===0&&!info.seq.ovHand&&!info.seq.ovCap,'装备栏不遮座位手牌说明 '+info.seq.ovSeat.join(','));
   await page.screenshot({path:join(ROOT,'test','portrait-'+size+'p-'+vp.width+'.png')});
   await ctx.close();
  }
