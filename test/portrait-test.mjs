@@ -33,6 +33,14 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   await page.waitForFunction(()=>S.game&&S.game.phase==='playing',null,{timeout:60000});
   await page.waitForTimeout(2500);
   await page.waitForFunction(()=>!document.querySelector('#stage').classList.contains('hidden')&&document.querySelector('#stagemain').getBoundingClientRect().width>0,null,{timeout:15000}).catch(()=>{});
+  const pre=await page.evaluate(()=>{
+    const r=el=>{const x=el.getBoundingClientRect();return{l:x.left,t:x.top,r:x.right,b:x.bottom};};
+    const tb=document.querySelector('#turnbanner'),cap=document.querySelector('#stagecap'),table=document.querySelector('#table');
+    return{tb:r(tb),cap:r(cap),table:r(table),tbHidden:tb.classList.contains('hidden'),tbText:tb.textContent};
+  });
+  console.log(vp.width+'x'+vp.height,size+'人回合条',JSON.stringify(pre));
+  assert(pre.tbHidden||pre.tb.b<=pre.table.b+1,'回合条完整落在桌内不被挡 '+JSON.stringify(pre.tb)+' tableB='+pre.table.b);
+  assert(pre.cap.b<=pre.table.b+1,'说明条完整落在桌内');
   const info=await page.evaluate(()=>{
     const me=S.game.players[S.you];me.equip={weapon:{type:'fangtian',suit:'diamond',num:12},armor:{type:'bagua',suit:'spade',num:2},plus:{type:'dilu',suit:'club',num:5}};render();
     const rect=el=>{const r=el.getBoundingClientRect();return{l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
@@ -92,6 +100,28 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   assert(info.seq.lp.every(x=>x.startsWith('card:')),'装备长按看用途 '+info.seq.lp.join(','));
   assert(info.seq.xy[0]>0.62&&info.seq.xy[1]>0.62&&info.seq.xy[1]<0.79,'装备栏在自己大卡上方 '+info.seq.xy.map(v=>v.toFixed(2)).join(','));
   assert(info.seq.ovSeat.length===0&&!info.seq.ovHand&&!info.seq.ovCap,'装备栏不遮座位手牌说明 '+info.seq.ovSeat.join(','));
+  const poolInfo=await page.evaluate(()=>{
+    document.body.classList.add('poolopen');
+    document.querySelector('#stage').classList.add('hidden');
+    const pw=document.querySelector('#poolwrap');pw.classList.remove('hidden');
+    document.querySelector('#poollabel').textContent='五谷丰登：等待 曹操·AI 选牌';
+    document.querySelector('#pool').innerHTML=Array.from({length:5},()=>renderCardFace({type:'sha',suit:'spade',num:9},'pool','')).join('');
+    const r=el=>{const x=el.getBoundingClientRect();return{l:x.left,t:x.top,r:x.right,b:x.bottom};};
+    const pool=r(document.querySelector('#pool')),table=r(document.querySelector('#table'));
+    const seats=[...document.querySelectorAll('.pl:not(.selfseat)')].map(r);
+    const ov=(a,b)=>Math.min(a.r,b.r)-Math.max(a.l,b.l)>4&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>4;
+    const out={pool,tableB:table.b,warDisp:getComputedStyle(document.querySelector('#warreport')).display,
+      pilesDisp:getComputedStyle(document.querySelector('#piles')).display,
+      seatOv:seats.filter(s=>ov(s,pool)).length};
+    return out;
+  });
+  console.log(vp.width+'x'+vp.height,size+'人五谷池',JSON.stringify(poolInfo));
+  assert(poolInfo.pool.b<=poolInfo.tableB-20,'五谷选牌池上移离开桌底 '+JSON.stringify(poolInfo.pool));
+  assert(poolInfo.warDisp==='none'&&poolInfo.pilesDisp==='none','选牌时战报牌堆让位不遮池');
+  assert(poolInfo.seatOv===0,'五谷池不遮座位');
+  if(size===8&&vp.width===390)await page.screenshot({path:join(ROOT,'test','portrait-pool-8p.png')});
+  await page.evaluate(()=>{render();});
+  await page.waitForTimeout(300);
   await page.screenshot({path:join(ROOT,'test','portrait-'+size+'p-'+vp.width+'.png')});
   await ctx.close();
  }

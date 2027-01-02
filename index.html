@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f0e6d8;overflow-x:hidden;
- background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.25) center/cover fixed no-repeat #1a2a24}
+ background:linear-gradient(180deg,rgba(12,22,18,.62),rgba(12,22,18,.78)),url(img/table-bg.webp?v=2027-01-02.26) center/cover fixed no-repeat #1a2a24}
 .wrap{max-width:520px;margin:0 auto;padding:10px}
 body.ingame .wrap{max-width:none;padding:0;height:100dvh}
 body.ingame h1,body.ingame .sub{display:none}
@@ -286,7 +286,7 @@ body.ingame #voicebar{position:fixed;right:8px;top:44px;z-index:70;width:min(340
  radial-gradient(ellipse 90% 70% at 50% 38%,rgba(255,240,200,.10),rgba(255,240,200,0) 55%),
  radial-gradient(ellipse 120% 100% at 50% 55%,rgba(8,18,14,.08) 45%,rgba(8,18,14,.52) 100%),
  linear-gradient(180deg,rgba(10,24,18,.34),rgba(10,24,18,.44)),
- url(img/table-bg.webp?v=2027-01-02.25) center/cover no-repeat #33503f}
+ url(img/table-bg.webp?v=2027-01-02.26) center/cover no-repeat #33503f}
 #table:before{inset:10px;border:3px solid rgba(30,46,36,.55);border-radius:46%/40%;
  box-shadow:inset 0 0 0 2px rgba(232,200,122,.30),inset 0 18px 40px rgba(0,0,0,.30)}
 /* 立绘座位卡 */
@@ -832,7 +832,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  /* v.25 自己装备栏：自己大卡上方（约x0.83/y0.71），图标+全名，长按看用途 */
  #selfequip{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;position:fixed;right:6px;
   bottom:calc(198px + var(--sab,0px) + 6px);max-width:74vw;z-index:14}
- body.hasequip #center{margin-top:-40px}
+ body.hasequip #center{bottom:48px}
  body.hasequip #turnbanner{display:none}
  #selfequip.hidden{display:none}
  .seqitem{display:inline-flex;align-items:center;gap:4px;background:rgba(20,16,13,.88);
@@ -841,7 +841,9 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  .seqitem svg{width:17px;height:13px;display:block}
  .pl.selfseat .chip.equip{display:none}
  /* v.25 当前牌回屏幕中心（约53%/45%），近期小卡+说明仍在右下偏中；飞牌终点随大卡实际坐标 */
- #center{left:auto;right:4px;top:calc(87% - 25px);width:min(48vw,196px);transform:none}
+ #center{left:auto;right:4px;top:auto;bottom:10px;width:min(48vw,196px);transform:none} /* v.26 底边锚定：回合条/说明完整落在桌内不被底栏挡 */
+ body.poolopen #center{bottom:30px} /* v.26 五谷选牌池上移 */
+ body.poolopen #warreport,body.poolopen #piles{display:none!important} /* 选牌时战报/牌堆让位不遮牌池 */
  #stage{flex-direction:column;gap:4px;align-items:flex-end;margin:0}
  #stagecards{min-height:37px;justify-content:flex-end}
  #stagemain{position:fixed;left:calc(53vw - 62px);top:calc(45vh - 41px);width:124px;justify-content:center;z-index:6;pointer-events:auto}
@@ -849,7 +851,7 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  .pcard.recent{width:28px;height:37px}
  #stagerecent{width:auto;flex-wrap:nowrap}
  #stagecapwrap{width:auto;max-width:100%;pointer-events:none;align-items:flex-end;text-align:right}
- #turnbanner{max-width:100%;white-space:normal;text-align:right}
+ #turnbanner{max-width:100%;white-space:normal;text-align:right;font-size:13px;padding:2px 10px}
  #stagecap{text-align:right;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  #turnbanner{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
  #poolwrap{width:94vw;margin-left:calc(100% - 94vw)}
@@ -889,7 +891,9 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 }
 @media (orientation:portrait) and (max-width:900px) and (max-height:800px){
  #selfequip{bottom:calc(203px + var(--sab,0px) + 6px)}
- #center{top:calc(89% - 23px)}
+ #center{bottom:8px}
+ body.poolopen #center{bottom:28px}
+ body.hasequip #center{bottom:46px}
  #stagecards{min-height:37px}
  #stagemain{top:calc(45vh - 37px)}
  .pcard.stage{width:56px;height:74px}
@@ -905,7 +909,9 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
  #selfslot{flex-basis:104px;height:136px}
  .pl.selfseat{width:104px;height:136px}
  #selfequip{bottom:calc(182px + var(--sab,0px) + 6px)}
- #center{top:calc(87.5% - 23px)}
+ #center{bottom:8px}
+ body.poolopen #center{bottom:26px}
+ body.hasequip #center{bottom:44px}
  #stagemain{top:calc(45vh - 37px)}
  .pcard.stage{width:56px;height:74px}
  #stagecards{min-height:37px}
@@ -1055,10 +1061,10 @@ body:not(.fx-off) .pl.selfseat.turn:before{height:58%;animation-duration:.34s}
 </div>
 </div>
 
-<script>window.SG_VERSION='2027-01-02.25';</script>
-<script src="js/mqtt.js?v=2027-01-02.25"></script>
-<script src="js/transport.js?v=2027-01-02.25"></script>
-<script src="js/lines.js?v=2027-01-02.25"></script>
+<script>window.SG_VERSION='2027-01-02.26';</script>
+<script src="js/mqtt.js?v=2027-01-02.26"></script>
+<script src="js/transport.js?v=2027-01-02.26"></script>
+<script src="js/lines.js?v=2027-01-02.26"></script>
 <script>
 var wrOpen=false;
 var S=null, ws=null, selected={}, mode=null, selTargets=[], myAuto=false, reconnectTimer=null;
@@ -1328,6 +1334,8 @@ function renderStage(g){
   var pool=g.pending&&g.pending.pool?g.pending.pool:null;
   // 五谷选牌池占中央时让位给牌池（牌池本身就是中央展示）
   $('stage').classList.toggle('hidden',!!pool);
+  document.body.classList.toggle('poolopen',!!pool);
+  var pl0=$('piles');if(pl0)pl0.classList.toggle('poolopen',!!pool);
   if(pool)return;
   var items=STAGE.items,main=items[items.length-1]||null;
   var recent=items.slice(0,-1).slice(-4);
