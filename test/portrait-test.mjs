@@ -32,6 +32,7 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   await page.evaluate(()=>send({type:'auto',value:true}));
   await page.waitForFunction(()=>S.game&&S.game.phase==='playing',null,{timeout:60000});
   await page.waitForTimeout(2500);
+  await page.waitForFunction(()=>!document.querySelector('#stage').classList.contains('hidden')&&document.querySelector('#stagemain').getBoundingClientRect().width>0,null,{timeout:15000}).catch(()=>{});
   const info=await page.evaluate(()=>{
     const rect=el=>{const r=el.getBoundingClientRect();return{l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
     const seats=[...document.querySelectorAll('.pl')].map(el=>({seat:el.dataset.seat,self:el.classList.contains('selfseat'),...rect(el)}));
@@ -40,8 +41,19 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
       if(ox>2&&oy>2)ov.push(a.seat+'x'+b.seat+':'+Math.round(ox)+'x'+Math.round(oy));}
     const self=seats.find(s=>s.self), hand=[...document.querySelectorAll('#hand .pcard')].map(rect);
     const stage=rect(document.querySelector('#stage'));
+    const center=rect(document.querySelector('#center'));
+    const handBox=rect(document.querySelector('#hand'));
+    const overlap=(a,b)=>Math.min(a.r,b.r)-Math.max(a.l,b.l)>4&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>4;
+    const fly=(()=>{const main=document.querySelector('#stagemain');const av=document.querySelector('.pl:not(.selfseat) .genavatar');
+      if(!main||!av||typeof seatFlyVars!=='function')return null;main.classList.remove('flyin');main.removeAttribute('style');void main.offsetWidth;
+      const vars=seatFlyVars(+av.closest('.pl').dataset.seat,S.game,main);
+      const m=/--dx:(-?\d+)px;--dy:(-?\d+)px/.exec(vars);const mr=main.getBoundingClientRect(),ar=av.getBoundingClientRect();
+      return m?{dx:+m[1],dy:+m[2],wantDx:Math.round((ar.left+ar.width/2)-(mr.left+mr.width/2)),wantDy:Math.round((ar.top+ar.height/2)-(mr.top+mr.height/2))}:null;})();
     const stageOv=seats.filter(s=>!s.self).filter(s=>Math.min(s.r,stage.r)-Math.max(s.l,stage.l)>4&&Math.min(s.b,stage.b)-Math.max(s.t,stage.t)>4).map(s=>s.seat);
-    return{seats:seats.length,ov,stageOv,
+    return{seats:seats.length,ov,stageOv,center,fly,
+      centerSeatOv:seats.filter(s=>overlap(s,center)).map(s=>s.seat),
+      centerHandOv:overlap(handBox,center),
+      centerXY:[(center.l+center.r)/2/innerWidth,(center.t+center.b)/2/innerHeight],
       rotate:getComputedStyle(document.querySelector('#rotateTip')).display,
       selfRight:!!self&&self.l>innerWidth*0.55,selfBottom:!!self&&self.b>innerHeight-30,
       handLeft:hand.length?rect(document.querySelector('#hand')).r<=(self?self.l+2:innerWidth):null,
@@ -55,6 +67,11 @@ for(const vp of [{width:390,height:844},{width:360,height:740}]){
   assert(info.selfRight&&info.selfBottom,'自己右下大卡');
   assert(info.handLeft!==false,'手牌在自己卡左侧');
   assert(info.out.length===0,'座位不出屏 '+info.out.join(','));
+  assert(info.centerXY[0]>0.62&&info.centerXY[1]>0.56&&info.centerXY[1]<0.76,'出牌区在右下偏中 '+info.centerXY.map(v=>v.toFixed(2)).join(','));
+  assert(info.centerSeatOv.length===0,'出牌区不遮座位 '+info.centerSeatOv.join(','));
+  assert(!info.centerHandOv,'出牌区不遮手牌');
+  assert(info.center.r<=vp.width+2&&info.center.l>=0,'出牌区不出屏');
+  assert(info.fly&&Math.abs(info.fly.dx-info.fly.wantDx)<=1&&Math.abs(info.fly.dy-info.fly.wantDy)<=1,'飞牌从头像飞向新出牌区 '+JSON.stringify(info.fly));
   await page.screenshot({path:join(ROOT,'test','portrait-'+size+'p-'+vp.width+'.png')});
   await ctx.close();
  }
